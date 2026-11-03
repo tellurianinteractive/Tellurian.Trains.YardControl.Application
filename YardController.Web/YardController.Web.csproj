@@ -24,6 +24,12 @@
     </Content>
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Development-only settings (simulated hardware and the like) must never ship: they
+         stay in the build output for dotnet run, but are left out of a publish. -->
+    <Content Update="appsettings.Development.json" CopyToPublishDirectory="Never" />
+  </ItemGroup>
+
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
@@ -39,7 +45,18 @@
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
     <DebugType>embedded</DebugType>
+    <!-- Kestrel hosts the application directly; web.config is for IIS only. -->
+    <IsTransformWebConfigDisabled>true</IsTransformWebConfigDisabled>
   </PropertyGroup>
+
+  <!-- The native SkiaSharp and HarfBuzz packages ship symbol files for their .so/.dll/.dylib
+       libraries (~115 MB) that nothing at run time reads. Our own symbols are small and stay. -->
+  <Target Name="DropNativeSymbolsFromPublish" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)"
+                             Condition="'%(Extension)' == '.pdb' And $([System.String]::Copy('%(Filename)').StartsWith('lib'))" />
+    </ItemGroup>
+  </Target>
 
   <ItemGroup>
     <EmbeddedResource Update="Resources\Messages.resx">
