@@ -345,14 +345,14 @@ public class PanelEntryTests
     [TestMethod]
     public void AcceptingATrainNamesTheSignalItComesInAtAndTheTrain()
     {
-        // The number goes onto the run in from the layout edge: .{signal}={train}⏎
+        // The number goes onto the stretch in front of the signal: {signal}={train}⏎
         var entry = TwoDigit();
         entry.ChooseCommand(PanelCommand.TrainApproved);
         PressAll(entry, "21");
         Assert.AreEqual(1, entry.Parameters.Count, "the signal settles, then the train number is typed");
 
         PressAll(entry, "2145");
-        Assert.AreEqual(".21=2145#", entry.Press('#').KeypadKeys);
+        Assert.AreEqual("21=2145#", entry.Press('#').KeypadKeys);
     }
 
     [TestMethod]

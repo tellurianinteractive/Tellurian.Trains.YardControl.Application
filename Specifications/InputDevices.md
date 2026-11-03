@@ -288,7 +288,7 @@ Entry is rejected as soon as no signal matches the digits entered.
 | Train route · Cancel | 1 | `{signal}` | yes | `{signal}␛`, `␛␛` | exists |
 | Shunting route · Set | 1 | `{from}{to}` | — | `{from}{to}*` | exists |
 | Shunting route · Release | 1 | `{signal}` | yes | `{signal}/`, `//` | exists |
-| Train · Approved | 1 | `{signal}{train}` | — | `.{signal}={train}⏎` | exists |
+| Train · Approved | 1 | `{signal}{train}` | — | `{signal}={train}⏎` | exists |
 | Train · Advance | 1 | `{train}` | — | `={train}⏎` | exists |
 | Shunting area · Lock | 1 | `{area}` | yes | `A{area}−` | exists |
 | Shunting area · Release | 1 | `{area}` | yes | `A{area}+` | exists |
@@ -524,7 +524,7 @@ does not have, and they are what remains of the effort:
 | Signal · Lock stop / Unlock stop | **Outstanding.** A signal held at stop irrespective of route state. `ISignalStateService` reports state; it does not hold one *against* route logic. Needs §13 Q6 answered first. |
 | Signal · Set stop (single) | **Done.** `S{signal}−`, alongside the `**` all-signals form. |
 | Signal · Set go | **Unconditional form done.** `S{signal}+` sets the signal as told, which is what shift-clicking a signal on the diagram does; a buffer stop is refused. The conditional form still needs §13 Q2. |
-| Train · Approved / Advance | **Done.** The train-number lifecycle was built after this specification was first written, and `ITrainNumberService` with `TrainPositionExtensions` now holds a number's position on a detection stretch. Approved is `.{signal}={train}⏎`; Advance is `={train}⏎`. |
+| Train · Approved / Advance | **Done.** The train-number lifecycle was built after this specification was first written, and `ITrainNumberService` with `TrainPositionExtensions` now holds a number's position on a detection stretch. Approved is `{signal}={train}⏎` (any signal; the number goes on the stretch in front of it); Advance is `={train}⏎`. |
 | Shunting area · Lock / Release | **Done.** `A{area}+` / `A{area}−`. The wildcard forms are still unimplemented. |
 
 ### 12.1 Three lifecycle keys became one

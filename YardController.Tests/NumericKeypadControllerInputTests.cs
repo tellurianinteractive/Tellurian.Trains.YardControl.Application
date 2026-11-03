@@ -231,6 +231,78 @@ public class NumericKeypadControllerInputTests
         await Sut.StopAsync(default);
     }
 
+    private void AddQueueScenarioRoutes()
+    {
+        var yardData = ServiceProvider.GetRequiredService<TestYardDataService>();
+        yardData.AddPoint(1, [801], 1000);
+        yardData.AddPoint(2, [802], 1000);
+        // A holds point 1 straight. B needs it diverging, so B queues, and wants point 2 straight.
+        // C needs only point 2 diverging: free of every active route, but in B's way.
+        yardData.AddTrainRoute(new TrainRouteCommand(21, 31, TrainRouteState.SetMain,
+            [new PointCommand(1, PointPosition.Straight)]));
+        yardData.AddTrainRoute(new TrainRouteCommand(22, 32, TrainRouteState.SetMain,
+            [new PointCommand(1, PointPosition.Diverging), new PointCommand(2, PointPosition.Straight)]));
+        yardData.AddTrainRoute(new TrainRouteCommand(23, 33, TrainRouteState.SetMain,
+            [new PointCommand(2, PointPosition.Diverging)]));
+    }
+
+    private void Type(string keys)
+    {
+        var keyReader = (TestKeyReader)ServiceProvider.GetRequiredService<IKeyReader>();
+        foreach (var key in keys) keyReader.AddKey(key);
+    }
+
+    [TestMethod]
+    public async Task VerifyQueuedRouteReservesItsPointsAgainstLaterRoutes()
+    {
+        var yardController = (TestYardController)ServiceProvider.GetRequiredService<IYardController>();
+        AddQueueScenarioRoutes();
+        Type("2131#" + "2232#" + "2333#");
+
+        await Sut.StartAsync(default);
+        await Task.Delay(300, default);
+
+        // Only A's point went out: B is queued, and C is queued behind B because point 2 is B's.
+        Assert.AreEqual(1, yardController.Commands.Count);
+        await Sut.StopAsync(default);
+    }
+
+    [TestMethod]
+    public async Task VerifyFlankPointNotAlteredIsPermittedAgainstQueuedRoute()
+    {
+        var yardController = (TestYardController)ServiceProvider.GetRequiredService<IYardController>();
+        AddQueueScenarioRoutes();
+        // D only holds point 2 straight as flank protection - the position B wants it in.
+        ServiceProvider.GetRequiredService<TestYardDataService>().AddTrainRoute(
+            new TrainRouteCommand(24, 34, TrainRouteState.SetMain,
+                [new PointCommand(2, PointPosition.Straight, IsOnRoute: false)]));
+        Type("2131#" + "2232#" + "2434#");
+
+        await Sut.StartAsync(default);
+        await Task.Delay(300, default);
+
+        // A's point 1 and D's flank point 2 went out; B is still queued.
+        Assert.AreEqual(2, yardController.Commands.Count);
+        await Sut.StopAsync(default);
+    }
+
+    [TestMethod]
+    public async Task VerifyRouteQueuedBehindQueuedRouteWaitsItsTurn()
+    {
+        var yardController = (TestYardController)ServiceProvider.GetRequiredService<IYardController>();
+        var lockings = ServiceProvider.GetRequiredService<TrainRouteLockingsManager>().GetForStation("");
+        AddQueueScenarioRoutes();
+        Type("2131#" + "2232#" + "2333#" + "31/");
+
+        await Sut.StartAsync(default);
+        await Task.Delay(600, default);
+
+        // A is gone, B has taken its points, and C still waits for point 2.
+        CollectionAssert.AreEquivalent(new[] { 22 }, lockings.CurrentRoutes.Select(r => r.FromSignal).ToArray());
+        Assert.IsFalse(yardController.Commands.Any(c => c.Number == 2 && c.Position == PointPosition.Diverging));
+        await Sut.StopAsync(default);
+    }
+
     [TestMethod]
     public async Task VerifyPointCommandsAlwaysSent()
     {
@@ -1172,6 +1244,23 @@ public class NumericKeypadControllerInputTests
 
         Assert.AreEqual("1234", trainNumbers.GetTrainNumber("", ApproachSection),
             ".[signal]=[trainNumber] puts the number on the track running in from the edge");
+        await Sut.StopAsync(default);
+    }
+
+    [TestMethod]
+    public async Task VerifyAssignAtSignal_PlacesTheTrainInFrontOfAnySignalWithoutARoute()
+    {
+        ArrangeThroughStation();
+        var keyReader = ServiceProvider.GetRequiredService<IKeyReader>() as TestKeyReader;
+        var trainNumbers = ServiceProvider.GetRequiredService<ITrainNumberService>();
+
+        // What the panel's Approved key sends. 81 has no edge stretch before it, so the dotted
+        // form would be refused; the plain form needs only a signal.
+        AddKeys(keyReader, "81=4321#");
+        await Sut.StartAsync(default);
+        await Task.Delay(300, default);
+
+        Assert.AreEqual("4321", trainNumbers.GetTrainNumber("", PlatformSection));
         await Sut.StopAsync(default);
     }
 

@@ -765,7 +765,11 @@ public sealed partial class NumericKeypadControllerInputs(ILogger<NumericKeypadC
     /// Set only by a teardown that follows a train reported at the route's final signal. The train
     /// is standing there, clear of the points, so the locks are released without LockReleaseDelay.
     /// </param>
-    private async Task<bool> TrySetTrainRoute(TrainRouteCommand? trainRouteCommand, OperatorRole role, CancellationToken cancellationToken, string? trainNumber = null, bool trainHasArrived = false)
+    /// <param name="fromQueue">
+    /// Set when the queue itself is executing the route: it has already been checked against the
+    /// queued routes ahead of it, and the ones behind it must not hold it back.
+    /// </param>
+    private async Task<bool> TrySetTrainRoute(TrainRouteCommand? trainRouteCommand, OperatorRole role, CancellationToken cancellationToken, string? trainNumber = null, bool trainHasArrived = false, bool fromQueue = false)
     {
         if (trainRouteCommand is null) return false;
         if (!IsRoutePermitted(trainRouteCommand, role, out var routeRejection))
@@ -776,7 +780,8 @@ public sealed partial class NumericKeypadControllerInputs(ILogger<NumericKeypadC
         }
         if (trainRouteCommand.IsSet)
         {
-            if (CurrentLockings.CanReserveLocksFor(trainRouteCommand))
+            // A queued route's points are becoming locked: nothing may take them from under it.
+            if (CurrentLockings.CanReserveLocksFor(trainRouteCommand) && (fromQueue || !ConflictsWithQueuedRoute(trainRouteCommand, _queuedRoutes.Count)))
             {
                 CurrentLockings.ReserveLocks(trainRouteCommand);
                 if (trainRouteCommand.HasAddress)
@@ -853,6 +858,7 @@ public sealed partial class NumericKeypadControllerInputs(ILogger<NumericKeypadC
                         _currentStation, removed.Route,
                         RouteMessages.QueuedCancelled(removed.Route.State.IsShunting, removed.Route.ToSignal), role);
                     LogQueuedRouteCancelled(removed.Route.ToSignal);
+                    _queueDrainPending = true; // routes held back by this one may go now
                     return true;
                 }
 
@@ -970,15 +976,38 @@ public sealed partial class NumericKeypadControllerInputs(ILogger<NumericKeypadC
             var queued = _queuedRoutes[i];
             if (!queued.StationName.Equals(_currentStation, StringComparison.OrdinalIgnoreCase))
                 continue;
-            if (CurrentLockings.CanReserveLocksFor(queued.Route))
+            if (CurrentLockings.CanReserveLocksFor(queued.Route) && !ConflictsWithQueuedRoute(queued.Route, i))
             {
                 _queuedRoutes.RemoveAt(i);
                 i--;
                 _trainRouteNotificationService.NotifyQueuedRouteCancelled(
                     _currentStation, queued.Route, "", queued.Role);
-                await TrySetTrainRoute(queued.Route, queued.Role, cancellationToken, queued.TrainNumber);
+                await TrySetTrainRoute(queued.Route, queued.Role, cancellationToken, queued.TrainNumber, fromQueue: true);
             }
         }
+    }
+
+    /// <summary>
+    /// True if the route needs a point that one of the first <paramref name="count"/> queued routes
+    /// of this station is waiting to lock: the same point at the other position, or the same
+    /// on-route point at all, which is what an active route would also refuse.
+    /// </summary>
+    private bool ConflictsWithQueuedRoute(TrainRouteCommand route, int count)
+    {
+        for (var i = 0; i < count && i < _queuedRoutes.Count; i++)
+        {
+            var queued = _queuedRoutes[i];
+            if (!queued.StationName.Equals(_currentStation, StringComparison.OrdinalIgnoreCase)) continue;
+            foreach (var wanted in route.PointCommands)
+            {
+                foreach (var waiting in queued.Route.PointCommands)
+                {
+                    if (wanted.Number != waiting.Number) continue;
+                    if (wanted.Position != waiting.Position || (wanted.IsOnRoute && waiting.IsOnRoute)) return true;
+                }
+            }
+        }
+        return false;
     }
 
     /// <summary>

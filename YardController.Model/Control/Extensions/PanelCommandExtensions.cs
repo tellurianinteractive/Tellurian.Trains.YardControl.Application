@@ -166,10 +166,12 @@ public static class PanelCommandExtensions
                 PanelCommand.TrainRouteCancel => $"{first}{Cancel}",
                 PanelCommand.ShuntingRouteRelease => $"{first}/",
 
-                // .{signal}={train} puts the number straight onto the stretch running in from the
-                // layout edge, which is where a train the neighbouring station has offered stands.
+                // {signal}={train} puts the number on the stretch in front of the signal, whichever
+                // signal that is. At an entry signal that stretch is the run in from the layout
+                // edge, where a train the neighbouring station has offered stands; the dotted
+                // .{signal}= form would refuse every signal the track does not enter through.
                 PanelCommand.TrainApproved when parameters.Count > 1
-                    => $"{Divider}{first}={parameters[1]}{Enter}",
+                    => $"{first}={parameters[1]}{Enter}",
 
                 // ={train} is one step of the lifecycle, and which step it takes is deduced from
                 // where the number stands: arrived at the route's final signal, then departed past

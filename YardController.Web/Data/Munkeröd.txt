@@ -108,7 +108,7 @@ LockReleaseDelay:10
 8.27(24>)-7.28 @-838
 ' The plain crossing where the 8 diagonal (4.7-7.10) crosses the 29 one (7.6-4.9).
 ' Only one of the two may be laid at a time, so each way holds the other point straight.
-'5.8(8-|29+)(29-|8+)
+5.8(8-|29+)(29-|8+)
 
 [Signals]
 7.25:<11:x
@@ -165,7 +165,7 @@ LockReleaseDelay:10
 8.33:48>:d
 9.33:78>:d
 
-[Shunting+Areas]
+[ShuntingAreas]
 1:Vänster:8+,10+,12,14,27+,29+,31,33,35
 2:Höger:15,17,20,22,24
 3:Rundgång 1a:1+,5,18

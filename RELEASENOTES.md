@@ -1,5 +1,15 @@
 ﻿# Release Notes
 
+## Version 2.1.2
+
+### Changes
+
+- **Queued routes reserve their points** — a train or shunting route waiting in the queue now counts its points as becoming locked. A later route that needs one of them at the other position, or that runs over the same point, is queued behind it instead of slipping in ahead, and queued routes are started in the order they were asked for. A point held only as flank protection, and left as it is, does not hold anything back. Cancelling a queued route lets the routes it was holding back go.
+
+### Fixes
+
+- **Assign train to a signal on the Stream Deck** — the *Approved* key put the number on the run in from the layout edge only, so at any other signal nothing happened. It now places the number on the stretch in front of the chosen signal, whichever signal that is, and the track is shown occupied. At an entry signal the result is the same as before. The keypad form `[signal]=[train number]⏎` is unchanged, as are the dotted edge forms.
+
 ## Version 2.1.1
 
 ### New features
