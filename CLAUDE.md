@@ -699,6 +699,21 @@ type into a tablet.
 - `Tellurian.Trains.Adapters.LocoNet` / `Tellurian.Trains.Protocols.LocoNet` - LocoNet hardware communication
 - `Microsoft.Extensions.Hosting` - DI container and hosted service pattern
 
+## GitHub Actions
+
+Keep the actions in `.github/workflows/` on versions that run on a supported Node runtime. GitHub
+deprecates runtimes on a schedule (Node 20 gave "Node.js 20 is deprecated ... forced to run on
+Node.js 24" warnings), and the fix is always to bump the action, not to suppress the warning.
+
+- When adding or editing a workflow, never copy an `@vN` from memory or from another project. Look
+  up the current one: `gh api repos/{owner}/{repo}/releases/latest --jq .tag_name`, and confirm
+  `gh api repos/{owner}/{repo}/contents/action.yml --jq .content | base64 -d | grep using:` says a
+  current runtime (`node24` at the time of writing), not `node20`.
+- Pin the major version (`@v7`), as the workflow already does.
+- `upload-artifact` and `download-artifact` must be bumped together; mismatched majors can fail to
+  read each other's artifacts.
+- A deprecation warning in a run's summary is a task, not noise: fix it in the same session.
+
 ## Local NuGet Development
 
 This app consumes `Tellurian.Trains.Communications.*`, `Tellurian.Trains.Adapters.*`, and `Tellurian.Trains.Protocols.*` packages, which may come from the local feed `C:\NuGets` during development. When iterating on those libraries locally, bump this repo's `<PackageReference Version="…" />` to the library's local patch version. CI will reject any local-only version with NU1101 — the library must be publicly published before the app can ship with its changes.
