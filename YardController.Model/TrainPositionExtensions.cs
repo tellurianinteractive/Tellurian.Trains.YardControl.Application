@@ -40,6 +40,18 @@ public static class TrainPositionExtensions
                 .ToList();
             if (approaching.Count == 0) return null;
 
+            // A stretch only leads up to the signal if it arrives over a link on the side the
+            // movement comes from. One ending at the signal from the far side (a run that reaches
+            // the coordinate by doubling back) would put the train beyond the signal.
+            if (sectionTracks is not null)
+            {
+                var arriving = approaching
+                    .Where(section => sectionTracks.TryGetValue(section.Number, out var track)
+                        && track.Links.Any(link => ArrivesFromApproachSide(link, signal.Coordinate, drivesRight)))
+                    .ToList();
+                if (arriving.Count > 0) approaching = arriving;
+            }
+
             if (routeLinks is { Count: > 0 } && sectionTracks is not null)
             {
                 var onRoute = approaching
@@ -223,6 +235,16 @@ public static class TrainPositionExtensions
                     .Order()
             ];
         }
+    }
+
+    private static bool ArrivesFromApproachSide(TrackLink link, GridCoordinate at, bool drivesRight)
+    {
+        var (near, far) = link.ToNode.Coordinate == at
+            ? (link.ToNode.Coordinate, link.FromNode.Coordinate)
+            : link.FromNode.Coordinate == at ? (link.FromNode.Coordinate, link.ToNode.Coordinate)
+            : (default, default);
+        if (near != at) return false;
+        return drivesRight ? far.Column < at.Column : far.Column > at.Column;
     }
 
     private static int LinkCount(IReadOnlyDictionary<int, OccupancySectionTrack>? sectionTracks, int sectionNumber) =>

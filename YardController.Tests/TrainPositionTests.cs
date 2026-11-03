@@ -183,6 +183,20 @@ public class TrainPositionTests
     }
 
     [TestMethod]
+    public void SectionLeadingUpTo_Munkerod_NeverTakesAStretchThatReachesTheSignalFromBeyondIt()
+    {
+        var station = MunkerodStation;
+        var topology = station.Topology;
+        var tracks = topology.MapOccupancySectionTracks(station.OccupancySections);
+
+        // Signal 68 stands at 4.27 facing east. Stretch 147 (7.25-4.27) is shorter but reaches
+        // the coordinate over 4.27-4.28, from the east; the train waits on 4.20-4.27 instead.
+        Assert.AreEqual(
+            SectionBetween(station, new GridCoordinate(4, 20), new GridCoordinate(4, 27)),
+            topology.SectionLeadingUpTo(68, station.OccupancySections, tracks));
+    }
+
+    [TestMethod]
     public void RouteLinksInOrder_Munkerod_RunsInTheOrderTheTrainCoversTheTrack()
     {
         var station = MunkerodStation;
