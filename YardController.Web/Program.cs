@@ -82,9 +82,11 @@ if (wantsPanel)
 // Keyboard capture (scoped per circuit - IJSRuntime is circuit-scoped)
 builder.Services.AddScoped<KeyboardCaptureService>();
 
-// Yard controller and feedback services — dev mode uses logging stand-ins; production wires a real
-// command station selected by CommandStation:Type (Serial → LocoNet, Z21 → UDP).
-if (builder.Environment.IsDevelopment())
+// Yard controller and feedback services — simulation (Development, or Simulation=true) uses logging
+// stand-ins; otherwise a real command station is selected by CommandStation:Type (Serial → LocoNet, Z21 → UDP).
+var simulation = SimulationMode.From(builder.Configuration, builder.Environment);
+builder.Services.AddSingleton(simulation);
+if (simulation.IsActive)
 {
     builder.Services.AddSingleton<IYardController, LoggingYardController>();
     builder.Services.AddSingleton<LoggingPointPositionService>();
@@ -171,10 +173,11 @@ else
 
 var app = builder.Build();
 StartupLog.ApplicationStarting(app.Logger, app.Environment.EnvironmentName);
+if (simulation.IsActive) StartupLog.SimulationActive(app.Logger);
 app.LogListeningAddresses();
 
 // Validate serial port availability when running against a LocoNet-over-serial command station
-if (!app.Environment.IsDevelopment())
+if (!simulation.IsActive)
 {
     var commandStationSettings = app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<CommandStationSettings>>().Value;
     if (string.Equals(commandStationSettings.Type, "Serial", StringComparison.OrdinalIgnoreCase))

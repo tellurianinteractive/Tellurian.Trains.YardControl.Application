@@ -8,7 +8,7 @@ using System.Globalization;
 
 namespace YardController.Web.Services;
 
-public sealed partial class NumericKeypadControllerInputs(ILogger<NumericKeypadControllerInputs> logger, IYardController yardController, TrainRouteLockingsManager lockingsManager, IYardDataService yardDataService, IBufferedKeyReader keyReader, ITrainRouteNotificationService trainRouteNotificationService, IPointNotificationService pointNotificationService, ISignalStateService signalStateService, IPointPositionService pointPositionService, IHostEnvironment hostEnvironment, ITrainNumberService trainNumberService, IShuntingAreaService shuntingAreaService, IOccupancyHoldService occupancyHoldService, IEntryStateService entryStateService) : BackgroundService
+public sealed partial class NumericKeypadControllerInputs(ILogger<NumericKeypadControllerInputs> logger, IYardController yardController, TrainRouteLockingsManager lockingsManager, IYardDataService yardDataService, IBufferedKeyReader keyReader, ITrainRouteNotificationService trainRouteNotificationService, IPointNotificationService pointNotificationService, ISignalStateService signalStateService, IPointPositionService pointPositionService, IHostEnvironment hostEnvironment, ITrainNumberService trainNumberService, IShuntingAreaService shuntingAreaService, IOccupancyHoldService occupancyHoldService, IEntryStateService entryStateService, SimulationMode? simulationMode = null) : BackgroundService
 {
     private readonly ILogger _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     private readonly CancellationTokenSource _cancellationTokenSource = new();
@@ -1155,7 +1155,7 @@ public sealed partial class NumericKeypadControllerInputs(ILogger<NumericKeypadC
 
     private int GetLockReleaseDelaySeconds()
     {
-        if (_hostEnvironment.IsDevelopment()) return 5;
+        if (_hostEnvironment.IsDevelopment() || simulationMode?.IsActive == true) return 5;
         var stationData = _yardDataService.GetStationData(_currentStation);
         return stationData?.LockReleaseDelaySeconds ?? _yardDataService.LockReleaseDelaySeconds;
     }

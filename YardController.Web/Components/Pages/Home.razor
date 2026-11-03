@@ -12,7 +12,7 @@
 @inject IShuntingAreaService ShuntingAreaService
 @inject KeyboardCaptureService KeyboardCapture
 @inject NavigationManager Navigation
-@inject IHostEnvironment HostEnvironment
+@inject SimulationMode Simulation
 @implements IAsyncDisposable
 
 <PageTitle>@(_labelTranslator.Translate(_topology.Name, System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName))</PageTitle>
@@ -68,9 +68,13 @@
 
     @* Without hardware there is no detector to report occupancy, so in development a click on
        a track stands in for one. *@
-    <YardView Topology="_topology" StationName="@_stationName" CellSize="40" ShowGrid="_showGrid" IsInverted="_invertView" LabelTranslator="_labelTranslator" Role="_role" AllowOccupancySimulation="HostEnvironment.IsDevelopment()" />
+    <YardView Topology="_topology" StationName="@_stationName" CellSize="40" ShowGrid="_showGrid" IsInverted="_invertView" LabelTranslator="_labelTranslator" Role="_role" AllowOccupancySimulation="Simulation.IsActive" />
 
     <footer>
+        @if (Simulation.IsActive)
+        {
+            <span class="simulation-badge" title="No command station: feedback is simulated">SIMULATION</span>
+        }
         @if (_role == OperatorRole.Dispatcher)
         {
             <button class="footer-button emergency-button" @onclick="SetAllSignalsRedAsync">@Messages.AllSignalsStop</button>
@@ -252,6 +256,17 @@
     footer .emergency-button:hover:not(:disabled) {
         background: #ee0000;
     }
+
+    footer .simulation-badge {
+        padding: 4px 10px;
+        background: #b36b00;
+        color: white;
+        border-radius: 4px;
+        font-size: 0.8rem;
+        font-weight: bold;
+        letter-spacing: 0.08em;
+        white-space: nowrap;
+    }
 </style>
 
 @code {
@@ -308,6 +323,12 @@
 
         _role = ShunterView.Equals(view, StringComparison.OrdinalIgnoreCase) ? OperatorRole.Shunter : OperatorRole.Dispatcher;
         _stationName = station.Length > 0 ? station : YardDataService.CurrentStationName;
+
+        // The operator's button panel belongs to whichever station the dispatcher is looking at. The
+        // switch raises DataChanged, which is what makes the panel take that station's numbers and
+        // buttons and tag its keys with its name. A shunter's view is no desk, so it leaves it be.
+        if (_role == OperatorRole.Dispatcher)
+            YardDataService.SwitchStationAsync(_stationName).GetAwaiter().GetResult();
 
         var data = YardDataService.GetStationData(_stationName);
         if (data is not null)

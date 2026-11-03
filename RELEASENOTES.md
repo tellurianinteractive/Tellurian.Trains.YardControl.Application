@@ -1,5 +1,16 @@
 ﻿# Release Notes
 
+## Version 2.1.1
+
+### New features
+
+- **Simulation mode for a published build** — the application can now be started without a layout, by setting `Simulation` to true: `YardController.Web.exe --Simulation=true` on the command line, `Simulation=true` in the environment, or `"Simulation": true` in `appsettings.json` for a machine used only for designing stations. Point, signal and occupancy feedback is then simulated exactly as in development, a click on the track stands in for a detector, the lock release delay is five seconds, and the serial port is not looked for. A **SIMULATION** badge in the footer and a warning in the log say which mode is running, so a design session is never mistaken for the real layout. It is separate from the environment name on purpose: `ASPNETCORE_ENVIRONMENT=Development` also switches off static web assets and the error page, which a published build wants to keep.
+
+### Fixes
+
+- **The button panel follows the station on screen** — opening a station in the dispatcher's view now makes the panel take that station's signal numbers and buttons and tag its keys with the station's name. Previously it kept the station it started with. The shunter's view leaves the panel alone, since it is no desk.
+- **Rotebro route 84-54** — the route now sets point 33 as intended; it set 32 by mistake.
+
 ## Version 2.1.0
 
 ### Installing
