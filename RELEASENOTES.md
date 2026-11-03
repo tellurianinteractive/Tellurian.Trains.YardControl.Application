@@ -1,5 +1,11 @@
 ﻿# Release Notes
 
+## Version 2.1.3
+
+### Fixes
+
+- **Train number lands in front of its signal** — `[signal]=[train number]⏎` could put the number on a stretch that reaches the signal from the far side, beyond it, when that stretch had fewer links than the real approach. At Munkeröd's signal 68 (4.27) the number landed on the track through point 11 and turned it red instead of standing on 4.20–4.27. A stretch now leads up to a signal only if it arrives over a link on the side the signal's movement comes from, and the stretch in front of the signal is the one shown occupied.
+
 ## Version 2.1.2
 
 ### Changes
