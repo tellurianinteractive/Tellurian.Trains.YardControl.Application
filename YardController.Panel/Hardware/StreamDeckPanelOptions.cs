@@ -8,19 +8,20 @@ namespace Tellurian.Trains.YardController.Panel.Hardware;
 public sealed record StreamDeckPanelOptions
 {
     /// <summary>
-    /// Turns every key image a half turn. The module is an OEM board meant to be built into a
-    /// panel, and Elgato document its images as going up rotated (§3.1) — but which way up a
-    /// particular panel mounts it is the panel builder's decision, so this is a setting rather
-    /// than an assumption.
+    /// Turns every key image a half turn. The default, false, is for a complete Stream Deck
+    /// standing upright, which works out of the box. A bare module is an OEM board meant to be
+    /// built into a panel, and which way up a particular panel mounts it is the panel builder's
+    /// decision: one mounted upside down sets this to true.
     /// </summary>
-    public bool Rotate180 { get; init; } = true;
+    public bool Rotate180 { get; init; }
 
     /// <summary>
     /// Counts keys from the opposite corner. A module mounted upside down reports the key at the
     /// operator's top left as the last key, not the first; turning the pictures without turning
-    /// the numbering would put every command one press away from where it looks.
+    /// the numbering would put every command one press away from where it looks. The default,
+    /// false, is for a device standing upright.
     /// </summary>
-    public bool InvertKeys { get; init; } = true;
+    public bool InvertKeys { get; init; }
 
     /// <summary>Backlight brightness, nought to a hundred.</summary>
     public byte Brightness { get; init; } = 80;

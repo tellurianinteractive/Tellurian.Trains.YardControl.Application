@@ -1,5 +1,15 @@
 ﻿# Release Notes
 
+## Version 2.1.4
+
+### New features
+
+- **Key diagnostic in the download** — `Tellurian.Trains.YardController.Keys.exe` now comes in the same folder as `YardController.Web.exe`. Run it from a command prompt, e.g. `Tellurian.Trains.YardController.Keys.exe --panel`, to see which key the panel reports for each press, or `--panel --numbers` to paint every key with its number; `--help` lists the rest. Stop the Yard Controller first, and the Elgato Stream Deck application must not be running.
+
+### Fixes
+
+- **Stream Deck works out of the box** — the button panel's key faces and key numbering came out upside down on a complete Stream Deck, because the defaults were set for a bare module mounted upside down. `Rotate180` and `InvertKeys` now default to false, and `appsettings.json` says so. A panel built upside down sets both to true. The `--panel` diagnostic of the Keys tool follows: `--rotate` and `--invert` replace `--no-rotate` and `--no-invert`.
+
 ## Version 2.1.3
 
 ### Fixes

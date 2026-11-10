@@ -4,7 +4,6 @@
 		<AssemblyName>Tellurian.Trains.YardController.Keys</AssemblyName>
 		<RootNamespace>Tellurian.Trains.YardController.Keys</RootNamespace>
 		<IsPackable>false</IsPackable>
-		<IsPublishable>false</IsPublishable>
 		<InvariantGlobalization>false</InvariantGlobalization>
 		<!-- Console output of a development tool is not localised. -->
 		<NoWarn>$(NoWarn);CA1303</NoWarn>

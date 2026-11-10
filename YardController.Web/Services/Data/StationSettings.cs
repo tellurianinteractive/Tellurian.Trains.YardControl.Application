@@ -1,16 +1,16 @@
 ﻿namespace YardController.Web.Services.Data;
 
 /// <summary>
-/// Which device a station is worked with. The two are mutually exclusive per station: a station
-/// is configured for one or the other, and no attempt is made to reconcile input from both
-/// (Specifications/InputDevices.md, principle 2).
+/// Which device a station asks for. Naming a panel on any station creates the one panel the
+/// application drives, which follows the station on screen; the keypad is never switched off, and
+/// no attempt is made to reconcile input from both (Specifications/InputDevices.md, principle 2).
 /// </summary>
 public enum InputDevice
 {
     /// <summary>A standard USB numeric keypad. The default, and never a prerequisite.</summary>
     NumericKeypad = 0,
 
-    /// <summary>An Elgato Stream Deck Module driven over its USB HID protocol.</summary>
+    /// <summary>An Elgato Stream Deck (XL family or Module) driven over its USB HID protocol.</summary>
     StreamDeck = 1,
 }
 

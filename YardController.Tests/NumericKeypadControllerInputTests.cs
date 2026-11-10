@@ -1570,7 +1570,7 @@ public class NumericKeypadControllerInputTests
         var rejected = new List<PointResult>();
         notifications.PointChanged += result =>
         {
-            if (result.ResultType == PointResultType.Rejected) rejected.Add(result);
+            if (result.ActionResult == PointActionResult.Rejected) rejected.Add(result);
         };
 
         foreach (var key in "A9+") keyReader?.AddKey(key);
@@ -1638,7 +1638,7 @@ public class NumericKeypadControllerInputTests
         var rejected = new List<PointResult>();
         notifications.PointChanged += result =>
         {
-            if (result.ResultType == PointResultType.Rejected) rejected.Add(result);
+            if (result.ActionResult == PointActionResult.Rejected) rejected.Add(result);
         };
 
         keyReader?.AddKeys("S99+");
@@ -2157,7 +2157,7 @@ public class NumericKeypadControllerInputTests
         await Sut.StartAsync(default);
         await Task.Delay(300, default);
 
-        var moved = messages.Single(m => m.PointNumber == 4 && m.ResultType == PointResultType.Set);
+        var moved = messages.Single(m => m.PointNumber == 4 && m.ActionResult == PointActionResult.Set);
         Assert.AreEqual(OperatorRole.Shunter, moved.Audience, "The answer belongs to whoever gave the command.");
         Assert.IsTrue(moved.IsFor(OperatorRole.Shunter));
         Assert.IsFalse(moved.IsFor(OperatorRole.Dispatcher), "The dispatcher did not ask and has nothing to read.");
@@ -2173,7 +2173,7 @@ public class NumericKeypadControllerInputTests
         var rejected = new List<PointResult>();
         notifications.PointChanged += result =>
         {
-            if (result.ResultType == PointResultType.Rejected) rejected.Add(result);
+            if (result.ActionResult == PointActionResult.Rejected) rejected.Add(result);
         };
         AddRunaroundArea(yardData);
 

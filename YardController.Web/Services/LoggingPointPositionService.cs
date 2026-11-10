@@ -100,7 +100,7 @@ public sealed class LoggingPointPositionService : IPointPositionService, IDispos
 
     private void OnPointChanged(PointResult result)
     {
-        if (result.ResultType == PointResultType.Set && result.Point is { } point)
+        if (result.ActionResult == PointActionResult.Set && result.Point is { } point)
         {
             UpdatePosition(result.StationName, point.Number, point.Position);
             UpdateAffectedPoints(result.StationName, point);

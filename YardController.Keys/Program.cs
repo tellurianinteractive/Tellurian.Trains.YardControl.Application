@@ -156,8 +156,8 @@ static async Task<int> DrivePanelAsync(CommandLine arguments)
     var language = arguments.Value("lang");
     var options = new StreamDeckPanelOptions
     {
-        Rotate180 = !arguments.Flag("no-rotate"),
-        InvertKeys = !arguments.Flag("no-invert"),
+        Rotate180 = arguments.Flag("rotate"),
+        InvertKeys = arguments.Flag("invert"),
         Brightness = (byte)(arguments.Number("brightness") ?? 80),
     };
 
@@ -165,8 +165,8 @@ static async Task<int> DrivePanelAsync(CommandLine arguments)
     using var faces = new PanelKeyFaces();
     using var panel = new StreamDeckButtonPanel(options, loggerFactory.CreateLogger<StreamDeckButtonPanel>());
 
-    Console.WriteLine($"Images turned:  {options.Rotate180}   (--no-rotate to leave them alone)");
-    Console.WriteLine($"Keys inverted:  {options.InvertKeys}   (--no-invert to count from the other corner)");
+    Console.WriteLine($"Images turned:  {options.Rotate180}   (--rotate to turn them for an upside-down mounting)");
+    Console.WriteLine($"Keys inverted:  {options.InvertKeys}   (--invert to count from the other corner)");
     Console.WriteLine($"Numbers mode:   {arguments.Flag("numbers")}   (--numbers paints each key with its index)");
     Console.WriteLine();
     Console.WriteLine("Waiting for a Stream Deck Module. The Elgato Stream Deck application must not be running.");
@@ -287,8 +287,8 @@ static void WriteUsage() => Console.WriteLine("""
       --panel             open the module and report every key press
       --numbers           paint each key with its own index, to read the numbering off
       --lang <code>       label language for the painted keys
-      --no-rotate         leave the pictures the way up they were drawn
-      --no-invert         count keys from the near corner instead of the far one
+      --rotate            turn the pictures a half turn (device mounted upside down)
+      --invert            count keys from the far corner instead of the near one
       --brightness <n>    backlight, 0 to 100       (default: 80)
       --seconds <n>       stop by itself after n seconds, printing what it saw
 

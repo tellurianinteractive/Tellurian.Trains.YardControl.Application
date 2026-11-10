@@ -3,10 +3,9 @@
 namespace Tellurian.Trains.YardController.Model.Control.Extensions;
 
 /// <summary>
-/// What each command-pad button asks for, and what it reduces to. Ten of the eighteen commands
+/// What each command-pad button asks for, and what it reduces to. Twelve of the sixteen commands
 /// have an equivalent in the keypad grammar and cost only a translation table
-/// (Specifications/InputDevices.md §11.3); four more reached one when the train-number lifecycle
-/// was built, and the remaining four have no service to reach yet.
+/// (Specifications/InputDevices.md §11.3); the four locking commands have no service to reach yet.
 /// </summary>
 public static class PanelCommandExtensions
 {

@@ -1,6 +1,6 @@
 # Operator Input Devices
 
-**Stream Deck Module (32 keys) as an alternative to the numeric keypad**
+**Stream Deck (32 keys) as an alternative to the numeric keypad**
 
 Status: implemented, except where marked · Applies to: `YardController.Web`, `YardController.Panel`
 
@@ -9,7 +9,7 @@ Status: implemented, except where marked · Applies to: `YardController.Web`, `Y
 ## 1. Purpose and scope
 
 The application is operated today with a standard USB numeric keypad. This specification defines
-support for an **Elgato Stream Deck Module (32 keys)** as an *alternative* input device, and the
+support for an **Elgato Stream Deck with 32 keys** (the XL and Module family, §3.1) as an *alternative* input device, and the
 changes to the Blazor UI that both devices share.
 
 Two principles govern everything below.
@@ -17,11 +17,12 @@ Two principles govern everything below.
 1. **The numeric keypad remains fully supported and its grammar is unchanged.** A Stream Deck is not
    a prerequisite for operating a yard. Every existing keystroke sequence continues to work exactly
    as it does today.
-2. **The two devices are mutually exclusive per station.** A station is configured for one or the
-   other. They are not intended to be used simultaneously, and no attempt is made to reconcile
-   concurrent input from both.
+2. **`InputDevice` decides whether the application drives a panel at all.** One panel is created
+   when any station says `StreamDeck`, and it works whichever station is on screen. It does not switch
+   the keypad off, and no attempt is made to reconcile input from both. The panel is always the
+   dispatcher's.
 
-Out of scope: hardware signal control for the new signal commands (§9), physical panel construction,
+Out of scope: hardware signal control for the new signal commands (§12), physical panel construction,
 and any change to LocoNet or Z21 communication.
 
 ---
@@ -31,7 +32,7 @@ and any change to LocoNet or Z21 communication.
 | # | Decision |
 |---|---|
 | D1 | The Stream Deck is driven over its **documented USB HID protocol**. The Elgato Stream Deck application is not installed and not required. |
-| D2 | The device is selected by configuration (`InputDevice`), per station. Default is `NumericKeypad`. |
+| D2 | A panel is enabled by configuration (`InputDevice: StreamDeck` on any station). Default is `NumericKeypad`, which creates no panel. |
 | D3 | The left 4×4 is a command pad carrying **two sets of buttons**, main and alternate; the right 4×4 replicates the **numeric keypad layout**. |
 | D4 | Deck entry is **command-first**: `{command}{parameters}⏎`. The keypad keeps its existing postfix grammar. |
 | D5 | `✳` entered where a number is expected means **all**, replacing the doubled commands `==`, `**`, `//`. |
@@ -45,64 +46,70 @@ and any change to LocoNet or Z21 communication.
 
 ## 3. Hardware and protocol
 
-### 3.1 Device
+### 3.1 Devices
+
+| Model | USB product ID |
+|---|---|
+| Stream Deck XL | `0x006C` |
+| Stream Deck XL, second generation | `0x008F` |
+| Stream Deck Module, 32 keys | `0x00BA` |
+
+All three share one protocol (vendor ID `0x0FD9`) and one geometry. Other Stream Decks have a
+different key count or protocol and are not recognised.
 
 | Property | Value |
 |---|---|
-| Product | Elgato Stream Deck Module, 32 keys |
-| USB vendor / product ID | `0x0FD9` / `0x00BA` |
 | Key grid | 8 columns × 4 rows |
-| Key image | 96 × 96 px, **JPEG**, rotated **180°** before upload |
+| Key image | 96 × 96 px, **JPEG**; the device shows it a half turn from the way it is sent |
 | Connection | USB-C, USB 2.0 |
 
-The module is an OEM board intended for panel integration. Elgato publish the HID protocol at
-<https://docs.elgato.com/streamdeck/hid/>; the module belongs to the XL command-set family.
+The Module is an OEM board intended for panel integration, so it is the one that may be mounted
+upside down (§3.3, §4). Elgato publish the HID protocol at <https://docs.elgato.com/streamdeck/hid/>.
 
 ### 3.2 Protocol summary
 
 | Operation | Report | Detail |
 |---|---|---|
-| Key state | Input `0x01`, command `0x00` | One byte per key from offset `+0x04`; `0x00` released, `0x01` pressed. Poll at ~50 ms. |
+| Key state | Input `0x01` | One byte per key from offset `+0x04`; `0x00` released, `0x01` pressed. Read in a blocking loop; the device sends a report on every change. |
 | Set key image | Output `0x02`, command `0x07` | Chunked: `+0x02` key index, `+0x03` transfer-done, `+0x04` chunk size, `+0x06` chunk index, `+0x08` data. |
-| Fill key with colour | Feature `0x03`, command `0x06` | Solid colour, no image encoding. |
 | Backlight brightness | Feature `0x03`, command `0x08` | |
-| Unit information | Feature `0x08` | Confirms key count and image geometry at runtime. |
+| Return to the logo | Feature `0x03`, command `0x02` | Sent when the driver is disposed. |
 
 Report size limits: input ≤ 512 B, output ≤ 1024 B, feature ≤ 32 B. All multi-byte integers are
 little-endian.
 
-**Fill-key-with-colour is preferred for state feedback.** It costs one 32-byte feature report and no
-JPEG encoding, which is enough for point position and signal aspect. Rendered JPEGs are reserved for
-keys that carry a label.
+**Every key goes out as a JPEG**, a solid colour included: the driver has no fill-with-colour report
+and does not use the unit-information report either, so the key count and image geometry are fixed
+constants (8 × 4, 96 px) rather than read from the device. A single-colour picture compresses to
+almost nothing, so `Clear()` is cheap all the same.
 
 ### 3.3 Library
 
-The Module is driven directly through **`HidSharp`** (2.6.4). It was first driven through
-`StreamDeckSharp`, which carries the Module as part of its Stream Deck XL family (`0FD9:006C`,
-`0FD9:008F`, `0FD9:00BA` — the same 8×4 grid of 96 px keys with the same JPEG driver), but that
-package pulls in `SixLabors.ImageSharp`: version 4 needs a licence for Release builds and 3.x carries
-security advisories. The protocol is small, so it now lives in `StreamDeckButtonPanel`:
+The device is driven directly through **`HidSharp`** (2.6.4), not through `StreamDeckSharp`, which
+pulls in `SixLabors.ImageSharp` (a licence from version 4, advisories on 3.x). The protocol is small
+and lives in `StreamDeckButtonPanel`:
 
 - Key picture: a 96×96 JPEG, quality 100, 4:4:4, encoded with Skia, cut into 1024-byte output
-  reports `02 07 key last lenLo lenHi seqLo seqHi` + up to 1016 bytes. The pixels go out turned a
-  half turn; `Rotate180` is applied on top, so the two cancel at the default.
+  reports `02 07 key last lenLo lenHi seqLo seqHi` + up to 1016 bytes. The device shows a picture a
+  half turn from the way it is sent, so the driver turns it once on the wire; `Rotate180` is the
+  mounting's own half turn on top, and the two cancel when it is true.
 - Key states: input report `01`, one byte per key from offset 4.
 - Brightness `03 08 percent` and return to the logo `03 02`: 32-byte feature reports.
 
-The protocol was taken from StreamDeckSharp's `HidComDriverStreamDeckJpeg` and verified on the Module.
-The dependency is isolated behind `IButtonPanel` (§10).
+The protocol was taken from StreamDeckSharp's `HidComDriverStreamDeckJpeg`. It is isolated behind
+`IButtonPanel` (§11).
 
 Two operational constraints:
 
 - The Elgato Stream Deck application **must not be running**; it claims the device.
 - Key labels require text rasterisation. Use **SkiaSharp**; `System.Drawing.Common` is Windows-only
-  and unsupported for this purpose.
+  and unsupported for this purpose. On Linux that needs `fontconfig` and a font.
 
 ---
 
 ## 4. Configuration
 
-Device selection is per station, in `appsettings.json`:
+The panel is enabled per station entry in `appsettings.json` (the first one that names it creates it):
 
 ```json
 "Stations": [
@@ -121,9 +128,28 @@ Device selection is per station, in `appsettings.json`:
 
 `InputDevice` accepts `NumericKeypad` (default when absent) and `StreamDeck`.
 
-**Absence of the device must never prevent start-up.** When `StreamDeck` is configured but no device
-is present — development machines, CI, a disconnected cable — the panel service logs a warning and
-runs as a no-op. This follows the existing development/production switching pattern in `Program.cs`.
+**Absence of the device never prevents start-up.** When `StreamDeck` is configured but no device is
+present — development machines, CI, a disconnected cable — the panel logs a warning that it could not
+open the device and looks again every `ReconnectSeconds`, so one plugged in later is picked up and
+painted without a restart. Nothing else is affected. `NullButtonPanel` exists as a no-op
+`IButtonPanel` but the web application does not use it: with no station configured for a panel, no
+panel service is registered at all.
+
+How the device is mounted is the `Panel` section of `appsettings.json`:
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `Rotate180` | `false` | Turns every key picture a half turn |
+| `InvertKeys` | `false` | Counts keys from the opposite corner |
+| `Brightness` | `80` | Backlight, 0 to 100 |
+| `ReconnectSeconds` | `5` | How often to look for a device that is not there yet |
+
+The defaults suit a complete Stream Deck standing upright: key 0 at the operator's top left, the
+command pad on the left, labels upright. A panel built upside down — typically a bare Module — sets
+`Rotate180` and `InvertKeys` both to `true`. The two are independent: `Rotate180` turns the
+pictures, `InvertKeys` renumbers the keys, and turning one without the other would put every command
+one press away from where it looks. The `--panel` mode of the Keys tool (`--rotate`, `--invert`,
+`--numbers`) shows which is needed without starting the application.
 
 Key assignment is defined in a new `[Buttons]` section of the unified station file rather than in
 `appsettings.json`. It declares **both button sets** of the command pad. Key layout is
@@ -134,8 +160,8 @@ live reload, which makes laying out 32 keys across two sets iteratively practica
 
 ## 5. Key layout
 
-Sixteen keys cannot carry eighteen commands, and the numeric pad on the right is not negotiable —
-every parameter is a number. The command pad therefore carries **two sets of buttons**, split by
+Sixteen keys cannot carry sixteen commands and a key to switch sets, and the numeric pad on the
+right is not negotiable — every parameter is a number. The command pad therefore carries **two sets of buttons**, split by
 *frequency* rather than by domain, with the alternate key at position **4·4**.
 
 The two sets are named **main** and **alternate** — names that say nothing about what is on them.
@@ -206,11 +232,16 @@ operator already has in their fingers, whatever those operations turn out to be.
 
 ### 5.4 Entry control lives on the right pad
 
-`−` acts as undo and `/` as cancel *while a command is being entered*. Before a command is chosen,
-both retain their postfix meanings, so the right pad alone behaves exactly like a numeric keypad.
-This keeps all sixteen keys of the command pad for commands and the alternate key.
+`−` acts as undo and `/` as cancel *while a command is being entered*. Undo takes back the last
+character, then the last settled parameter, and finally the command itself. This keeps all sixteen
+keys of the command pad for commands and the alternate key.
 
 `+` has no role once a command has been chosen and is unlit.
+
+**Not implemented:** before a command is chosen, the right pad was meant to keep its postfix meanings
+so that it alone behaves like a numeric keypad. `PanelEntry.Press()` reports `PassThrough` for those
+presses, but `PanelControllerInputs` does nothing with it, so with no command chosen the right pad is
+ignored. The pad is a number pad only inside a command.
 
 ---
 
@@ -228,16 +259,19 @@ intent is known from the first press, before any parameter is entered.
 ### 6.2 The `✳` wildcard
 
 `✳` entered where a number is expected means **all**. It must be the first press of the parameter and
-takes no further parameters. It absorbs all three of the existing doubled commands:
+takes no further parameters. It absorbs the doubled keypad commands:
 
 | Deck | Keypad equivalent |
 |---|---|
 | Point Straight `✳` | `==` |
 | Signal Set stop `✳` | `**` |
 | Train route Cancel `✳` | `␛␛` |
+| Shunting route Release `✳` | `//` |
 
-Ten of the eighteen commands accept it. Without the wildcard the pad would need ten more keys, which
-no arrangement of button sets would rescue.
+Ten of the sixteen commands accept it in the entry. Four of them reach the pipeline — the four above.
+The two shunting-area keys take a number but their wildcard form is refused as not built yet, and the
+four locking commands are refused outright (§12). Without the wildcard the pad would need ten more
+keys, which no arrangement of button sets would rescue.
 
 `✳` is deliberately **not** accepted by Point Diverging or Signal Set go; neither "all points
 diverging" nor "all signals go" is a meaningful operation.
@@ -260,9 +294,11 @@ number is also the start of a longer one.
 | `11.31⏎` | 11, 111, 113 | The dot settles on 11. |
 | `13` | 13 only | Resolves; complete and nothing longer begins with it. |
 
-Auto-advance fills only the **required** parameters. Adding a via-signal to a route stays an explicit
-`.`, so a two-signal route never grows a stray empty parameter and `21.31.35` keeps its existing
-meaning.
+Auto-advance happens wherever another parameter may follow. A route takes signals beyond the two
+required, each extra one a via and the last the destination, so `213135` enters `21.31.35` with no
+dot, and the entry may be sent as soon as two distinct signals are in. A teardown names one signal and
+takes no more. The entry never counts a stray empty parameter, and a route from a signal to itself is
+not complete.
 
 ### 6.3.1 A teardown names only where the route ends
 
@@ -297,7 +333,8 @@ Entry is rejected as soon as no signal matches the digits entered.
 | Signal · Lock stop | 2 | `{signal}` | yes | none | **new** |
 | Signal · Unlock stop | 2 | `{signal}` | yes | none | **new** |
 
-Rows are listed in physical key order, main buttons then alternate.
+Rows are listed in physical key order, main buttons then alternate. The `✳` column says what the
+entry accepts; the shunting-area wildcards and the four locking commands are not built (§12).
 
 **Twelve of the sixteen reduce to character streams the existing parser already accepts**, and cost
 only a translation table. The four locking commands on the alternate set are the ones with nowhere
@@ -308,12 +345,17 @@ divider even for the two-signal case: the undotted form works only because the k
 a five-character command as two two-digit signals, and a panel that knows the real numbers has no
 reason to inherit that assumption.
 
-Validation before a command is accepted:
+What the entry checks before it lets a command be sent:
 
-- point number exists at the station;
-- signal number exists at the station;
-- for routes, all signals share the same parity (odd or even), as today;
-- from-signal and to-signal differ.
+- every point, signal and shunting area number exists at the station (digits that no number starts
+  with are refused as they are typed);
+- a route's signals are all different;
+- a train number is accepted as typed — it matches nothing the station file knows.
+
+The rest is the pipeline's, because the characters go through `NumericKeypadControllerInputs`: locks
+and conflicts, queueing, which operator may do what, and a refusal reported on the status line. The
+panel itself does not check that a route's signals share odd/even parity or that one is reachable
+from the other; the diagram's clicks do, and the pipeline answers for a typed route.
 
 ---
 
@@ -324,12 +366,10 @@ Validation before a command is accepted:
 exactly as specified in `CLAUDE.md`. Two pairs have been added since: `A{area}+` / `A{area}−` for
 shunting areas, and `S{signal}+` / `S{signal}−` for a single signal.
 
-The seven remaining new commands are **not offered on the keypad**, from either button set. A keypad
-station operates as it does today, plus the shunting area commands `A{area}+` / `A{area}−` and the
-signal commands `S{signal}+` / `S{signal}−`, which were given keypad encodings because they are
-useful without a deck. This is a deliberate limitation,
-not an oversight: inventing keypad encodings for nine more operations would complicate a grammar that
-works, for the benefit of stations that by definition have not bought the hardware.
+The commands that exist only on the deck — the four locking commands — are **not offered on the
+keypad**. That is a deliberate limitation, not an oversight: inventing keypad encodings for them would
+complicate a grammar that works, for the benefit of stations that by definition have not bought the
+hardware.
 
 What the keypad *does* gain is §8.
 
@@ -337,37 +377,41 @@ What the keypad *does* gain is §8.
 
 ## 8. Character-by-character entry display
 
-**Requested independently by operators; specified here because both devices depend on the same
-mechanism.**
+Both devices depend on the same mechanism: `IEntryStateService` / `EntryStateService` publish the
+pending entry, `YardView` renders the pending line and blinks the candidates, and both input devices
+raise it.
 
-Today `NumericKeypadControllerInputs` accumulates keystrokes in a private `StringBuilder` and
-publishes nothing until a command commits. The UI therefore cannot tell that a command is being
-typed at all.
-
-**Implemented.** `IEntryStateService` / `EntryStateService` publish it; `YardView` renders the
-pending line and blinks the candidates; both input devices raise it.
-
-### 8.1 New service
+### 8.1 Service
 
 An entry-state notification service alongside the existing
 `IPointNotificationService` / `ISignalNotificationService` / `ITrainRouteNotificationService`,
-following the same singleton concrete-plus-interface registration pattern:
+following the same singleton concrete-plus-interface registration pattern. In outline (the record
+in the code carries a little more, such as the operator's role and a refusal):
 
 ```csharp
 public interface IEntryStateService
 {
     event Action<EntryState>? EntryChanged;
+    EntryState GetEntry(string stationName);
     void NotifyEntryChanged(EntryState state);
     void NotifyEntryCleared(string stationName);
 }
 
-public record EntryState(
+public sealed record EntryState(
     string StationName,
-    string? CommandName,          // null for postfix keypad entry
+    OperatorRole Role,
+    PanelCommand Command,           // None for postfix keypad entry
+    ButtonSet ButtonSet,
     IReadOnlyList<string> Parameters,
-    string PendingText,           // "Set train route 21 → 31"
-    IReadOnlyList<int> Candidates,// signal numbers still matching
-    string RawKeys);              // the literal characters entered so far
+    string Current,                 // the digits of the parameter being typed
+    bool IsWildcard,
+    IReadOnlyList<int> Candidates,  // numbers still matching Current
+    bool IsComplete,
+    string RawKeys,                 // the literal characters entered so far
+    string? PendingText)            // "Set train route 21 → 31"
+{
+    public string? Rejection { get; init; }   // why the last press was refused
+}
 ```
 
 It is raised on **every** keystroke, not only on commit.
@@ -396,35 +440,19 @@ the yard view and the input pipeline, not in the hardware.
 
 Real practice, confirmed with an operating signaller: a train route is released **immediately** once
 the train has arrived at its final signal, or has departed — meaning it has passed the last outbound
-signal. Locks are held for the configured delay only when the route is cancelled for any other
-reason.
+signal. Locks are held for the configured delay when the operator tears the route down, because
+nothing says where the train is.
 
 | Cause | Entered as | Point locks |
 |---|---|---|
-| Train reached its final signal | Train · Arrived | released at once |
-| Train passed last outbound signal | Train · Departed | released at once |
-| Operator cancelled the route | Train route · Cancel | held for `LockReleaseDelay` |
+| Train reported at the route's final signal | Train · Advance | released at once |
+| Train reported past the last outbound signal | Train · Advance | released at once |
+| Operator tore the route down | Train route · Cancel | held for `LockReleaseDelay` |
 | Shunting movement finished | Shunting route · Release | released at once |
 
-### 9.1 Change required
-
-The current implementation applies `LockReleaseDelay` to **both** Clear (`/`) and Cancel (`␛`) for
-train routes; only shunting routes bypass it:
-
-```csharp
-var delaySeconds = isShuntingRoute ? 0 : GetLockReleaseDelaySeconds();
-```
-
-Clear and Cancel differ today only in train-number handling — Cancel removes the number, Clear moves
-it from the origin to the destination signal.
-
-To match §9, the delay must be derived from **cause** rather than from which key was pressed. The
-train-driven path (Train · Arrived, Train · Departed) releases with zero delay; the operator
-cancellation path keeps the delay. The cancellation path therefore needs no change.
-
-> **Note:** `README.md` previously stated that cancelling releases locks immediately, which is not what
-> the code does. It has been corrected: the difference between `/` and `␛` is what happens to the
-> train number, not to the locks.
+The delay is derived from **cause**, not from which key was pressed: the train-driven path
+(`ClearArrivedRoute()`) releases at once, and every operator teardown, keypad `{signal}/` and `//`
+included, keeps the delay while the route stays magenta. Shunting routes never wait.
 
 ---
 
@@ -446,16 +474,16 @@ state the named object is in:
 |---|---|
 | Signal · Set stop / Set go | green where the signal is at go, grey where it is at stop |
 | Point · Straight / Diverging | grey where the position is known, white where it is not |
-| Train route · Set / Cancel | green where that route is standing, magenta where it is releasing |
-| Shunting route · Set / Release | yellow where that route is standing, magenta where it is releasing |
-| Shunting area · Lock / Release | blue where the area is released to a shunter |
+| Train route / Shunting route · Set, Cancel, Release | where that route is standing: green for a train route, yellow for a shunting route, magenta while releasing; none where no such route stands |
+| Shunting area · Lock / Release | blue where the area is released to a shunter, none otherwise |
 
-**The colours are `EbicosColours`, not the list this section used to carry.** That list gave route
-green as `#00cc00`, shunting yellow `#ffcc00`, cancelling purple `#aa44ff` and signal blue
-`#aaddff`; the normative values from TRVINFRA-00305 §6.1, which `YardView` has always drawn with,
-are `#008000`, `#FFFF00`, `#FF3399` and `#3366FF`. Only orange matched. A key showing an object in
-a different colour from the diagram showing the same object is worse than a key showing nothing, so
-there is one source for the palette and it is `EbicosColours`.
+The route accent follows the *standing* route's state rather than the key, so a train-route key shows
+yellow when the route named is a shunting route. The wildcard form, a number still being typed, Train ·
+Approved / Advance and the locking commands carry no accent.
+
+**The colours are `EbicosColours`**, the normative values from TRVINFRA-00305 §6.1 that `YardView`
+draws with. A key showing an object in a different colour from the diagram showing the same object
+is worse than a key showing nothing, so there is one source for the palette.
 
 White for an unknown point position is deliberate: §6.2.1 gives white priority 1, the fault colour,
 and a point whose position the interlocking cannot state is exactly that.
@@ -465,7 +493,8 @@ and a point whose position the interlocking cannot state is exactly that.
 During entry, keys that cannot legally be pressed next are darkened:
 
 - once a command is chosen, the other command keys dim;
-- `✳` lights only where the command accepts it and only as the first press of a parameter;
+- a digit lights only where some number at the station continues the digits entered;
+- `✳` lights only where the command accepts it, has a pipeline behind its wildcard form, and only as the first press of a parameter;
 - `.` lights only when the current parameter is complete and another may follow;
 - `⏎` lights only when the entry is complete and valid;
 - `+` is unlit during command entry;
@@ -484,7 +513,7 @@ because the keys that would malform it are dark.
 |---|---|---|
 | `IButtonPanel` | interface | Abstracts the physical panel: key events in, key images out. |
 | `StreamDeckButtonPanel` | singleton | `HidSharp` implementation of `IButtonPanel`. |
-| `NullButtonPanel` | singleton | No-op used when no device is present. |
+| `NullButtonPanel` | class | A no-op `IButtonPanel`. Not registered by the web application, which lets `StreamDeckButtonPanel` wait for its device instead. |
 | `PanelControllerInputs` | `BackgroundService` | Key presses to the entry machine, completed entries to `IBufferedKeyReader`, key faces back. |
 | `PanelEntry` | class (Model) | The entry state machine itself, knowing only the station's numbers. Holds the dot rule and the key-legality rules, and so is testable without a device or a yard. |
 | `PanelKeyFaces` / `KeyFaceRenderer` | singleton | Composes key faces with SkiaSharp from the icons and label table embedded in `YardController.Panel`. |
@@ -495,37 +524,33 @@ because the keys that would malform it are dark.
 
 - `NumericKeypadControllerInputs` — **unchanged parsing**; gains calls to `IEntryStateService` so
   keypad entry is visible character by character.
-- `BufferedKeyReader` — unchanged. `EnqueueKeys(IEnumerable<ConsoleKeyInfo>, string stationName)`
-  already exists and is exactly what the panel needs: one completed entry becomes a complete,
-  already-valid character sequence with station context attached.
+- `BufferedKeyReader` — unchanged. `EnqueueKeys(keys, stationName, role)`
+  is exactly what the panel needs: one completed entry becomes a complete character sequence with
+  station context attached. The panel always sends it as the dispatcher.
 - `YardView.razor` — subscribes to `IEntryStateService` and renders §8.2.
 
 ### 11.3 Command execution
 
-The eight translatable commands are enqueued into `BufferedKeyReader`, reusing all existing locking,
-validation, signal and queueing logic in `NumericKeypadControllerInputs` unchanged.
-
-The nine new commands have no character representation and are invoked directly against the
-relevant services. If that duplication of locking logic becomes awkward, the follow-up is to extract command
-execution from `NumericKeypadControllerInputs` into a shared executor taking parsed commands, leaving
-two thin front-ends: the keypad parser and the deck. **That refactor is deliberately deferred** — it
-should be driven by the new commands' real needs, not guessed at up front.
+Twelve commands are enqueued into `BufferedKeyReader` as keypad characters, reusing all existing
+locking, validation, signal and queueing logic in `NumericKeypadControllerInputs` unchanged. The four
+locking commands have no character representation and no pipeline yet, so they are refused at the key.
+If building them makes duplicated locking logic awkward, the follow-up is to extract command execution
+into a shared executor taking parsed commands, leaving two thin front-ends; that refactor is deferred
+until those commands' real needs drive it.
 
 ---
 
-## 12. New domain work
+## 12. Domain work
 
-**Four** of the eighteen commands are not input plumbing. They are domain operations the model
-does not have, and they are what remains of the effort:
+Of the sixteen commands, four are not input plumbing but domain operations the model does not have.
+They are what remains of the effort:
 
-| Command | Present state |
+| Command | State |
 |---|---|
 | Point · Lock / Unlock | **Outstanding.** `AlsoUnlock` and lock-address offsets exist in the model, but no command reaches them, and an operator-applied hold has nowhere to live. |
 | Signal · Lock stop / Unlock stop | **Outstanding.** A signal held at stop irrespective of route state. `ISignalStateService` reports state; it does not hold one *against* route logic. Needs §13 Q6 answered first. |
-| Signal · Set stop (single) | **Done.** `S{signal}−`, alongside the `**` all-signals form. |
+| Shunting area · Lock / Release wildcard | **Outstanding.** The two keys take a number; `✳` is refused as not built yet. |
 | Signal · Set go | **Unconditional form done.** `S{signal}+` sets the signal as told, which is what shift-clicking a signal on the diagram does; a buffer stop is refused. The conditional form still needs §13 Q2. |
-| Train · Approved / Advance | **Done.** The train-number lifecycle was built after this specification was first written, and `ITrainNumberService` with `TrainPositionExtensions` now holds a number's position on a detection stretch. Approved is `{signal}={train}⏎` (any signal; the number goes on the stretch in front of it); Advance is `={train}⏎`. |
-| Shunting area · Lock / Release | **Done.** `A{area}+` / `A{area}−`. The wildcard forms are still unimplemented. |
 
 ### 12.1 Three lifecycle keys became one
 
@@ -538,34 +563,13 @@ Three keys sending identical characters is three ways for an operator to be told
 about something the yard had already worked out. They are one key, **Train · Advance**, and two
 keys came free.
 
-The alternative — keeping three keys and having the yard *verify* the operator's claim, refusing a
-"Departed" when it believes the train has only arrived — is a better design and more work. It is
-new domain behaviour, not input plumbing, and it is deliberately not attempted here.
+Having the yard *verify* a separate "Departed" claim instead would be new domain behaviour, not input
+plumbing, and is not attempted.
 
 ## 13. Open questions
 
 | # | Question |
 |---|---|
-| ~~Q1~~ | ~~What is a shunting area?~~ **Settled.** A shunting area is a named group of points handed to a shunter as a unit. Station-file syntax: `[ShuntingAreas]` lines of `number:name:point[,point…]`, where a bare number is a point the shunter operates and a `+`/`-` suffix marks flank protection. Releasing sets the flank protection and locks it against the interlocking for as long as the area is released; a release is refused while an active route holds any of the area's points. Released points are drawn blue (TRVINFRA-00305 §6.2.12 priority 9), flank protection stays grey. |
 | Q2 | What conditions must hold for Signal · Set go to clear? Route set, points detected in position, no conflicting locks — the list needs to be explicit. |
-| Q3 | `//` (clear all, no delay) has no deck key now that Train route Cancel `✳` maps to cancel-all. It remains available on the keypad. Confirm this is acceptable, or it takes the spare key at 4·3. |
-| Q4 | Should Train · Approved and Train · Arrived next affect this station at all, or are they purely informational for the neighbouring station? |
-| ~~Q5~~ | ~~Does a station configured for Stream Deck still accept postfix entry from the right pad?~~ **Settled: yes.** §5.4 already says both `−` and `/` keep their postfix meanings before a command is chosen, and the cheapest way to honour that is to pass every press through to the keypad grammar while no command is chosen. `PanelEntry.Press()` returns `PassThrough` for exactly that case. The right pad alone therefore behaves as a numeric keypad, at no cost. |
+| Q4 | Should Train · Approved and Train · Advance affect this station at all, or are they purely informational for the neighbouring station? |
 | Q6 | Does a signal stop-lock block only that signal from clearing, or also the *setting* of any route that needs it? Needed before §12. |
-
-**Settled:** whether the alternate key should be a toggle or a held momentary key. The behaviour in
-§5.3 — press to switch, automatic return once a command is sent — is momentary in effect and was
-confirmed acceptable on the prototype.
-
----
-
-## 14. Working prototype
-
-An interactive prototype of the layout, entry model, candidate matching and key lighting — using real
-Munkeröd signal, point and route data — is available at:
-
-<https://claude.ai/code/artifact/b77e3adf-88b3-4171-9495-cbc0eabebfed>
-
-Both button sets are live: the key at 4·4 switches between them, and sending an alternate command
-returns the pad to the main set. It also includes a toggle between Munkeröd's all-two-digit signal
-numbers and a contrived set with overlapping prefixes, so the dot rule in §6.3 can be exercised.

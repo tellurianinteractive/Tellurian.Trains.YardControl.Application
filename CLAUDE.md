@@ -32,7 +32,9 @@ A .NET 10.0 Blazor Server application for controlling model train yard points (s
 - **YardController.Panel** - The operator's button panel: the Stream Deck driver, and the key
   faces composed with SkiaSharp from the icons and label table embedded in it.
 - **YardController.Keys** - Console tool. Renders key faces to files, reports which font a
-  machine will letter them in, and drives a panel directly for testing (`--panel`).
+  machine will letter them in, and drives a panel directly for testing (`--panel`). It is published into the same folder as the web application (`release.yml` runs a second
+  `dotnet publish` into the same output), so a layout machine gets `Tellurian.Trains.YardController.Keys.exe`
+  to run from a command prompt.
 - **YardController.Tests** - MSTest unit tests with in-memory test doubles.
 
 ### Topology & Graph System
@@ -535,12 +537,15 @@ cannot strand one.
 
 ### Operator Button Panel
 
-An Elgato Stream Deck Module (32 keys, 8x4) as an alternative to the numeric keypad, specified in
-`Specifications/InputDevices.md`. Selected per station by `InputDevice` in `appsettings.json`
-(`NumericKeypad` default, `StreamDeck`). **Absence of the device never prevents start-up** - the
+An Elgato Stream Deck (XL, XL v2 or Module: 32 keys, 8x4) as an alternative to the numeric keypad,
+specified in `Specifications/InputDevices.md`. Enabled by `InputDevice` in `appsettings.json`
+(`NumericKeypad` default, `StreamDeck`): one panel is created when *any* station says `StreamDeck`, and it
+follows the station on screen. It does not switch the keypad off, and it is always the dispatcher's. **Absence of the device never prevents start-up** - the
 panel polls for hardware and does nothing until it appears.
 
-The left 4x4 is a command pad; the right 4x4 replicates the numeric keypad. Entry is
+The left 4x4 is a command pad; the right 4x4 replicates the numeric keypad, but only inside a command:
+with none chosen, `PanelEntry` reports `PassThrough` and `PanelControllerInputs` ignores it (the spec's
+"right pad alone is a keypad" is not built). Entry is
 **command-first** (`{command}{parameter}⏎`), which is what makes the intent displayable from the
 first press.
 
@@ -644,7 +649,7 @@ first press.
 SixLabors.ImageSharp, which wants a licence from version 4 (Release builds fail without one) and has
 advisories on 3.x. `StreamDeckButtonPanel` carries the XL-family protocol itself and encodes the key
 JPEGs with Skia. Do not add a `SixLabors.ImageSharp` reference or any package that brings it in. The
-key pixels go on the wire turned a half turn, which `Rotate180` cancels at its default — see
+key pixels go on the wire turned a half turn, which `Rotate180` cancels when true (an upside-down mounting) — see
 `Specifications/InputDevices.md` §3.3.
 
 **Two processes can hold the panel at once.** HID reads are not exclusive here, so the
@@ -652,8 +657,15 @@ key pixels go on the wire turned a half turn, which `Rotate180` cancels at its d
 the diagnostic only logs, but do not add anything to it that acts on the yard, and do not read a
 press appearing in both logs as the panel having sent it twice.
 
-Orientation was settled against the hardware: with `Rotate180` and `InvertKeys` both true, key 0 is
-at the operator's top left, the command pad is on the left, and labels read the right way up. The
+Orientation depends on how the device is mounted, and both settings are in the `Panel` section of
+`appsettings.json`. A bare Module mounted upside down (what the code was first settled against) needs
+`Rotate180` and `InvertKeys` both true. A complete Stream Deck standing upright needs both false, which
+is the default in `StreamDeckPanelOptions` (since 2.1.4, so a device works out of the box) and what
+`appsettings.json` carries. The `--panel` diagnostic of the Keys tool takes `--rotate` / `--invert` to
+match. Either way the goal is the same: key 0 at the operator's top
+left, the command pad on the left, and labels reading the right way up. If only one is wrong, flip only
+that setting: `Rotate180` turns the pictures, `InvertKeys` renumbers the keys. The upright setting has
+not yet been confirmed against the hardware. The
 verified path is panel press → `PanelEntry` → keypad characters → `NumericKeypadControllerInputs`;
 `Lägg 2 1 3 1 ⏎` reaches the yard as `21.31[ENTER]` and takes the locks for route 21-31.
 

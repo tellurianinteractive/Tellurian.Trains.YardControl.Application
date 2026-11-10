@@ -1,7 +1,7 @@
 # Yard Control Application
 
 A .NET Blazor Server application for controlling model train yard points (turnouts) via either the **LocoNet** protocol over a serial interface or a **Roco/Fleischmann Z21** command station over UDP.
-It provides a graphical web UI with interactive signal-based train route setting, as well as numeric keypad input for hands-free operation.
+It provides a graphical web UI with interactive signal-based train route setting, as well as two hands-free input devices: a numeric keypad, or an Elgato Stream Deck button panel.
 
 The application supports individual point control, train routes between signals with automatic route derivation from topology, point locking to prevent conflicting movements, signal control, and real-time position feedback from the command station.
 
@@ -21,6 +21,7 @@ The application supports individual point control, train routes between signals 
 - **Multiple station support** — Configure several stations and switch between them at runtime from the UI.
 - **Live configuration reload** — Edit data files while the application is running; changes are detected and applied automatically.
 - **Localisation** — UI and track labels available in English, Swedish, Danish, Norwegian, and German.
+- **Choice of input device** — Work a station from a numeric keypad or from a 32-key Elgato Stream Deck, switched on with `InputDevice` in `appsettings.json`. See [Stream Deck panel](#stream-deck-panel).
 - **Choice of command station** — Drive accessories over LocoNet (serial) or via a Roco/Fleischmann Z21 over UDP. Point and signal feedback work identically on both.
 
 ![Munkeröd yard](Specifications/Munkeröd.png)
@@ -39,7 +40,7 @@ Download the archive for your platform from the [GitHub Releases](https://github
 | Linux ARM 32-bit | `YardControlApplication-vX.X.X-linux-arm.tar.gz` |
 | Linux ARM 64-bit | `YardControlApplication-vX.X.X-linux-arm64.tar.gz` |
 
-The releases are self-contained — no .NET runtime installation is required.
+The releases are self-contained — no .NET runtime installation is required. Each archive also holds `Tellurian.Trains.YardController.Keys` (`.exe` on Windows), a small command-line tool for testing a Stream Deck — see [Key diagnostic tool](#key-diagnostic-tool).
 
 ### Install and run
 
@@ -288,6 +289,131 @@ a shunter can only ask for an area, and hand it back with `A[area]-`.
 |---------|-------------|
 | `⌫` | Clear current input buffer |
 | `+-` | Reload configuration |
+
+## Stream Deck panel
+
+An Elgato Stream Deck can be used instead of the numeric keypad. The left half is a command pad (set
+point, set route, assign train and so on), the right half is a numeric keypad. A command is entered
+**command first** — press the command, then its numbers, then `⏎` — so the intent shows on the diagram
+from the first press. The commands end up in exactly the same pipeline as the keypad's, so locking,
+validation and queueing behave identically.
+
+### Supported devices
+
+The panel needs a Stream Deck with **32 keys in an 8 × 4 grid**. These models are recognised:
+
+| Model | USB product ID | Supported |
+|-------|----------------|-----------|
+| Stream Deck XL | `0x006C` | Yes |
+| Stream Deck XL (second generation) | `0x008F` | Yes |
+| Stream Deck Module, 32 keys | `0x00BA` | Yes |
+| Any other Stream Deck (Original, MK.2, Mini, Neo, Plus, Pedal …) | — | No — different key count and protocol |
+
+A complete Stream Deck XL works out of the box. The Module is a bare board meant to be built into a
+panel, so it is the one that may be mounted upside down — see [Orientation](#orientation).
+
+### Setting it up
+
+1. Plug the Stream Deck into the computer running the application.
+2. **Close the Elgato Stream Deck application**, and anything else that talks to the device. It takes
+   exclusive control of the keys and the application will not find the panel while it runs.
+3. Select the panel for the station in `appsettings.json`:
+   ```json
+   {
+     "Stations": [
+       { "Name": "Munkeröd", "DataFolder": "Data\\Munkeröd.txt", "InputDevice": "StreamDeck" }
+     ]
+   }
+   ```
+   `InputDevice` is `NumericKeypad` (the default when left out) or `StreamDeck`. One panel serves the whole application: it is created when any station says `StreamDeck`, and it follows the station shown in the browser. The keypad keeps working alongside it.
+4. Start the application. The panel lights up with the command keys.
+
+The application never fails to start because of the panel: with no device attached it logs a warning
+and carries on, and it polls for the device, so a panel plugged in later is picked up without a
+restart. On **Linux** the device must be readable by the user running the application, which normally
+means a udev rule for Elgato's vendor ID `0fd9`.
+
+### Panel settings
+
+The `Panel` section of `appsettings.json` describes the device:
+
+```json
+"Panel": {
+  "Rotate180": false,
+  "InvertKeys": false,
+  "Brightness": 80,
+  "ReconnectSeconds": 5
+}
+```
+
+| Setting | Default | Meaning |
+|---------|---------|---------|
+| `Rotate180` | `false` | Turn every key picture a half turn |
+| `InvertKeys` | `false` | Count the keys from the opposite corner |
+| `Brightness` | `80` | Backlight, 0 to 100 |
+| `ReconnectSeconds` | `5` | How often to look for a device that is not there yet |
+
+Key labels are in the language set by `"Language"` in `appsettings.json`, and follow the language chosen
+in the browser, so what is on the screen and what is under the fingers agree.
+
+#### Orientation
+
+The defaults suit a Stream Deck standing the right way up: the key at your top left is key 0, the
+command pad is on your left, and the labels read upright. A panel built **upside down** — typically a
+bare Module — sets both `Rotate180` and `InvertKeys` to `true`.
+
+If only one thing is wrong, change only that setting: `Rotate180` turns the pictures, `InvertKeys`
+renumbers the keys. Pictures upside down but each key doing what it shows means `Rotate180`; the
+pictures right but the wrong command being sent means `InvertKeys`. The [Key diagnostic
+tool](#key-diagnostic-tool) shows which, without starting the application.
+
+### Choosing the keys
+
+The arrangement of the command pad is set per station, in an optional `[Buttons]` section of the
+station file: a set header, then rows of icon names, `-` for a blank key. Without the section a built-in
+arrangement is used. The file is watched, so changes show on the panel without a restart. The
+command pad holds two sets of sixteen keys — a main set for what is used while trains run, and an
+alternate set switched to with the key at the bottom right of the pad, which returns to the main set by
+itself after one command. The full design is in `Specifications/InputDevices.md`.
+
+A dark key is one that cannot be pressed at that moment — once a command is chosen, the others go out.
+
+## Key diagnostic tool
+
+`Tellurian.Trains.YardController.Keys` is a command-line program in the same folder as
+`YardController.Web`. It is for checking a Stream Deck before — or without — running the application.
+It is part of every release archive, for Windows and Linux alike. Open a command prompt (Windows) or a
+terminal (Linux) in that folder:
+
+```
+Tellurian.Trains.YardController.Keys.exe --panel      (Windows)
+./Tellurian.Trains.YardController.Keys --panel        (Linux; run chmod +x on it first if needed)
+```
+
+The examples below show the Windows name; on Linux leave out `.exe` and start it with `./`.
+
+It looks for the device and prints every key press with its row and column. **Stop the Yard Control
+application and close the Elgato Stream Deck application first**: only one program should hold the
+panel, and both would otherwise see every press.
+
+| Command | What it does |
+|---------|--------------|
+| `--panel` | Open the Stream Deck, paint the default key layout and report every press |
+| `--panel --numbers` | Paint each key with its own number, to read the numbering off the device. The key at your top left should show 0 |
+| `--panel --rotate --invert` | The same for a panel mounted upside down |
+| `--panel --lang sv` | Paint the labels in another language |
+| `--panel --brightness 50` | Change the backlight, 0 to 100 |
+| `--panel --seconds 30` | Stop by itself after 30 seconds and print what was seen |
+| `--fonts` | Say which font this machine letters the keys in |
+| `--out <folder> [--lang sv] [--png]` | Draw the key pictures to files instead of a device |
+| `--help` | List every option |
+
+To check the orientation: run `--panel --numbers`. If the 0 is at the top left and reads upright, the
+defaults in `appsettings.json` are right. If the pictures are upside down add `--rotate`; if the numbers
+count from the wrong corner add `--invert`; then put what works into the `Panel` section.
+
+The labels are drawn in a system font. On Linux, `fontconfig` and a font package such as
+`fonts-dejavu-core` must be installed, or the labels come out blank.
 
 ## Configuration
 

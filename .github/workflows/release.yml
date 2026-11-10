@@ -48,6 +48,9 @@ jobs:
       - name: Publish
         run: dotnet publish YardController.Web/YardController.Web.csproj -c Release --self-contained -r ${{ matrix.rid }} -o ./publish/${{ matrix.rid }}
 
+      - name: Publish key diagnostic
+        run: dotnet publish YardController.Keys/YardController.Keys.csproj -c Release --self-contained -r ${{ matrix.rid }} -o ./publish/${{ matrix.rid }}
+
       - name: Create zip archive
         if: matrix.archive == 'zip'
         run: cd publish/${{ matrix.rid }} && zip -r ../../YardControlApplication-${{ github.ref_name }}-${{ matrix.rid }}.zip .

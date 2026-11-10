@@ -1165,9 +1165,9 @@
         {
             // A message about a point wears the colour a point label is drawn in, unless the
             // command was refused — then it has to read as a refusal, not as a point.
-            var subject = result.ResultType switch
+            var subject = result.ActionResult switch
             {
-                PointResultType.Set or PointResultType.AlreadyInPosition => StatusSubject.Point,
+                PointActionResult.Set or PointActionResult.AlreadyInPosition => StatusSubject.Point,
                 _ => StatusSubject.Refused
             };
             SetFeedback(result, result.Message ?? "", subject);

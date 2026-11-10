@@ -303,7 +303,7 @@ public class CrossingTests
         var rejected = new List<PointResult>();
         services.GetRequiredService<IPointNotificationService>().PointChanged += result =>
         {
-            if (result.ResultType == PointResultType.Rejected) rejected.Add(result);
+            if (result.ActionResult == PointActionResult.Rejected) rejected.Add(result);
         };
 
         var keyReader = (TestKeyReader)services.GetRequiredService<IKeyReader>();

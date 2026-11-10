@@ -21,12 +21,12 @@ public interface IPointNotificationService
 public record PointResult(
     string StationName,
     int PointNumber,
-    PointResultType ResultType,
+    PointActionResult ActionResult,
     PointCommand? Point = null,
     string? Message = null,
     OperatorRole? Audience = null) : IOperatorMessage;
 
-public enum PointResultType
+public enum PointActionResult
 {
     Set,
     Rejected,
