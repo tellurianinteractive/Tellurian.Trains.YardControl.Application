@@ -28,9 +28,20 @@ public sealed partial class KeyboardCaptureService : IAsyncDisposable
     public async Task InitializeAsync()
     {
         _dotNetRef = DotNetObjectReference.Create(this);
-        _module = await _jsRuntime.InvokeAsync<IJSObjectReference>("import", "./js/keyboardCapture.js");
-        await _module.InvokeVoidAsync("initializeKeyboardCapture", _dotNetRef);
-        LogKeyboardCaptureInitialized();
+        try
+        {
+            _module = await _jsRuntime.InvokeAsync<IJSObjectReference>("import", "./js/keyboardCapture.js");
+            await _module.InvokeVoidAsync("initializeKeyboardCapture", _dotNetRef);
+            LogKeyboardCaptureInitialized();
+        }
+        catch (JSDisconnectedException)
+        {
+            // Ignore - circuit disconnected before capture started
+        }
+        catch (JSException ex)
+        {
+            LogKeyboardCaptureFailed(ex);
+        }
     }
 
     [JSInvokable]
@@ -64,6 +75,9 @@ public sealed partial class KeyboardCaptureService : IAsyncDisposable
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Keyboard capture initialized")]
     private partial void LogKeyboardCaptureInitialized();
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Keyboard capture could not start; keys typed in the browser are not read")]
+    private partial void LogKeyboardCaptureFailed(Exception exception);
 
     [LoggerMessage(Level = LogLevel.Debug, Message = "Key pressed: {Key}")]
     private partial void LogKeyPressed(ConsoleKey key);

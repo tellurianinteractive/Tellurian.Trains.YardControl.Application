@@ -23,7 +23,7 @@ dotnet test --filter "FullyQualifiedName~NumericKeypadControllerInputTests"
 
 ## Architecture
 
-A .NET 10.0 Blazor Server application for controlling model train yard points (switches/turnouts) via LocoNet protocol. Provides both a graphical web UI and numeric keypad input. Uses British English terminology: "Point" (not "Switch" or "Turnout").
+A .NET 11 Blazor Server application for controlling model train yard points (switches/turnouts) via LocoNet protocol. Provides both a graphical web UI and numeric keypad input. Uses British English terminology: "Point" (not "Switch" or "Turnout").
 
 ### Projects
 
@@ -731,3 +731,7 @@ Node.js 24" warnings), and the fix is always to bump the action, not to suppress
 This app consumes `Tellurian.Trains.Communications.*`, `Tellurian.Trains.Adapters.*`, and `Tellurian.Trains.Protocols.*` packages, which may come from the local feed `C:\NuGets` during development. When iterating on those libraries locally, bump this repo's `<PackageReference Version="…" />` to the library's local patch version. CI will reject any local-only version with NU1101 — the library must be publicly published before the app can ship with its changes.
 
 Full workflow: user-level `local-nuget-development` skill.
+
+## Code Review
+
+Reviews and the definition of done follow the user-level `tellurian-review` skill, the strict baseline common to all Tellurian.Trains repos. Rules in this file add to it; where they contradict it, raise the conflict.

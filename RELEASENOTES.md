@@ -1,6 +1,18 @@
 ﻿# Release Notes
 
-## Version 2.1.4
+## Release 2.1.5
+Released 2026-12-15
+
+### Changes
+
+- **Runs on .NET 11.** The downloads are still self-contained: nothing else needs to be installed. On a Raspberry Pi with the 32-bit OS, Raspberry Pi OS 12 (Bookworm) or later is needed: the 32-bit version no longer runs on Raspberry Pi OS 11 (Bullseye). The 64-bit version still does.
+- The release notes of a GitHub release are now only that version's, not the whole history.
+
+### Fixes
+
+- **The dispatcher view no longer fails when keyboard capture cannot start** — if the browser disconnects while the view opens, or the keyboard script cannot be loaded, the error is logged instead of breaking the page.
+
+## Release 2.1.4
 
 ### New features
 
@@ -10,13 +22,13 @@
 
 - **Stream Deck works out of the box** — the button panel's key faces and key numbering came out upside down on a complete Stream Deck, because the defaults were set for a bare module mounted upside down. `Rotate180` and `InvertKeys` now default to false, and `appsettings.json` says so. A panel built upside down sets both to true. The `--panel` diagnostic of the Keys tool follows: `--rotate` and `--invert` replace `--no-rotate` and `--no-invert`.
 
-## Version 2.1.3
+## Release 2.1.3
 
 ### Fixes
 
 - **Train number lands in front of its signal** — `[signal]=[train number]⏎` could put the number on a stretch that reaches the signal from the far side, beyond it, when that stretch had fewer links than the real approach. At Munkeröd's signal 68 (4.27) the number landed on the track through point 11 and turned it red instead of standing on 4.20–4.27. A stretch now leads up to a signal only if it arrives over a link on the side the signal's movement comes from, and the stretch in front of the signal is the one shown occupied.
 
-## Version 2.1.2
+## Release 2.1.2
 
 ### Changes
 
@@ -26,7 +38,7 @@
 
 - **Assign train to a signal on the Stream Deck** — the *Approved* key put the number on the run in from the layout edge only, so at any other signal nothing happened. It now places the number on the stretch in front of the chosen signal, whichever signal that is, and the track is shown occupied. At an entry signal the result is the same as before. The keypad form `[signal]=[train number]⏎` is unchanged, as are the dotted edge forms.
 
-## Version 2.1.1
+## Release 2.1.1
 
 ### New features
 
@@ -37,7 +49,7 @@
 - **The button panel follows the station on screen** — opening a station in the dispatcher's view now makes the panel take that station's signal numbers and buttons and tag its keys with the station's name. Previously it kept the station it started with. The shunter's view leaves the panel alone, since it is no desk.
 - **Rotebro route 84-54** — the route now sets point 33 as intended; it set 32 by mistake.
 
-## Version 2.1.0
+## Release 2.1.0
 
 ### Installing
 
@@ -136,7 +148,7 @@ The archives are self-contained: no .NET runtime is needed. Download the one for
 
 - **Corrected clear/cancel description** — the README stated that cancelling (`ESC`) releases point locks immediately. Both clearing (`/`) and cancelling hold the locks for `LockReleaseDelay`; only a shunting route, or a route ended by reporting the train at its final signal, releases without delay. The difference between the two commands is what happens to the train number, not to the locks.
 
-## Version 1.2.0
+## Release 1.2.0
 
 ### New features
 
@@ -159,7 +171,7 @@ The archives are self-contained: no .NET runtime is needed. Download the one for
 - **File watcher catches editor saves** — auto-reload of station files now subscribes to `Created` and `Renamed` events in addition to `Changed`, so editors that save atomically (Visual Studio, VS Code) trigger reload.
 - **`=[trainnumber]⏎` is now deterministic** — when a train number existed at multiple signals (e.g. after re-setting a route over a previously-arrived train), the advance command would non-deterministically pick one. It now prefers the signal that is the origin of an active route.
 
-## Version 1.1.0
+## Release 1.1.0
 
 ### New features
 
@@ -179,7 +191,7 @@ The archives are self-contained: no .NET runtime is needed. Download the one for
   ```
   Existing installations need to update their `appsettings.json` when upgrading. UDP port 21106 must be allowed through Windows Firewall for Z21 feedback to work.
 
-## Version 1.0.0
+## Release 1.0.0
 
 First public release of the Yard Control Application.
 

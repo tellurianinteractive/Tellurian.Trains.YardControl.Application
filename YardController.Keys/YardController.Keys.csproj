@@ -13,7 +13,7 @@
 	</ItemGroup>
 	<ItemGroup>
 		<!-- The panel driver logs; a console tool has to give it somewhere to log to. -->
-		<PackageReference Include="Microsoft.Extensions.Logging" Version="10.0.13" />
-		<PackageReference Include="Microsoft.Extensions.Logging.Console" Version="10.0.13" />
+		<PackageReference Include="Microsoft.Extensions.Logging" Version="11.0.1" />
+		<PackageReference Include="Microsoft.Extensions.Logging.Console" Version="11.0.1" />
 	</ItemGroup>
 </Project>

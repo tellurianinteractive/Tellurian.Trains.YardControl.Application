@@ -53,3 +53,6 @@ dotnet_diagnostic.CA1861.severity = none
 dotnet_diagnostic.CA1303.severity = none
 # Short-lived fixtures; the process ends with the test run.
 dotnet_diagnostic.CA2000.severity = none
+
+[*]
+end_of_line = lf

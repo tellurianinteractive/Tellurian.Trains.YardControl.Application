@@ -40,7 +40,7 @@ Download the archive for your platform from the [GitHub Releases](https://github
 | Linux ARM 32-bit | `YardControlApplication-vX.X.X-linux-arm.tar.gz` |
 | Linux ARM 64-bit | `YardControlApplication-vX.X.X-linux-arm64.tar.gz` |
 
-The releases are self-contained — no .NET runtime installation is required. Each archive also holds `Tellurian.Trains.YardController.Keys` (`.exe` on Windows), a small command-line tool for testing a Stream Deck — see [Key diagnostic tool](#key-diagnostic-tool).
+The releases are self-contained — no .NET runtime installation is required. On a Raspberry Pi, the 32-bit version (`linux-arm`) needs Raspberry Pi OS 12 (Bookworm) or later; the 64-bit version (`linux-arm64`) also runs on Raspberry Pi OS 11. Each archive also holds `Tellurian.Trains.YardController.Keys` (`.exe` on Windows), a small command-line tool for testing a Stream Deck — see [Key diagnostic tool](#key-diagnostic-tool).
 
 ### Install and run
 
