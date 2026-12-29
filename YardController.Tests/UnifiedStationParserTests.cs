@@ -637,13 +637,11 @@ public class UnifiedStationParserTests
         Assert.HasCount(2, data.Topology.Platforms);
 
         var over = data.Topology.Platforms[0];
-        Assert.AreEqual(new GridCoordinate(1, 5), over.From);
-        Assert.AreEqual(new GridCoordinate(1, 10), over.To);
+        CollectionAssert.AreEqual(new GridCoordinate[] { new(1, 5), new(1, 10) }, over.Coordinates.ToArray());
         Assert.AreEqual(PlatformSide.Over, over.Side);
 
         var under = data.Topology.Platforms[1];
-        Assert.AreEqual(new GridCoordinate(2, 5), under.From);
-        Assert.AreEqual(new GridCoordinate(2, 10), under.To);
+        CollectionAssert.AreEqual(new GridCoordinate[] { new(2, 5), new(2, 10) }, under.Coordinates.ToArray());
         Assert.AreEqual(PlatformSide.Under, under.Side);
     }
 
@@ -711,21 +709,42 @@ public class UnifiedStationParserTests
 
             [Tracks]
             1.5-1.10
-            2.5-2.10
+            3.4-2.5-2.10
 
             [Platforms]
             1.5,1.10:o
-            2.5,2.10:u
+            3.4,2.5,2.10:u
             """;
 
         var written = UnifiedStationWriter.Write(_parser.Parse(content));
         var data = _parser.Parse(written);
 
         Assert.HasCount(2, data.Topology.Platforms);
-        Assert.AreEqual(new PlatformDefinition(new GridCoordinate(1, 5), new GridCoordinate(1, 10), PlatformSide.Over),
-            data.Topology.Platforms[0]);
-        Assert.AreEqual(new PlatformDefinition(new GridCoordinate(2, 5), new GridCoordinate(2, 10), PlatformSide.Under),
-            data.Topology.Platforms[1]);
+        CollectionAssert.AreEqual(new GridCoordinate[] { new(1, 5), new(1, 10) }, data.Topology.Platforms[0].Coordinates.ToArray());
+        Assert.AreEqual(PlatformSide.Over, data.Topology.Platforms[0].Side);
+        CollectionAssert.AreEqual(new GridCoordinate[] { new(3, 4), new(2, 5), new(2, 10) }, data.Topology.Platforms[1].Coordinates.ToArray());
+        Assert.AreEqual(PlatformSide.Under, data.Topology.Platforms[1].Side);
+    }
+
+    [TestMethod]
+    [DataRow("1.2", "1.6", true, DisplayName = "Level")]
+    [DataRow("3.6", "1.8", true, DisplayName = "Slanting")]
+    [DataRow("1.8", "3.6", true, DisplayName = "Right to left")]
+    [DataRow("2.7", "1.8", true, DisplayName = "From partway along a link")]
+    [DataRow("1.2", "1.9", false, DisplayName = "Past the end of the track")]
+    [DataRow("1.2", "3.6", false, DisplayName = "Cuts the corner of a bend")]
+    [DataRow("1.2", "3.2", false, DisplayName = "No track between")]
+    public void RunsStraightBetween(string from, string to, bool expected)
+    {
+        var graph = _parser.Parse("""
+            TestStation
+
+            [Tracks]
+            1.2-1.6-1.8
+            3.2-3.6-1.8
+            """).Topology.Graph;
+
+        Assert.AreEqual(expected, graph.RunsStraightBetween(GridCoordinate.Parse(from), GridCoordinate.Parse(to)));
     }
 
     #endregion

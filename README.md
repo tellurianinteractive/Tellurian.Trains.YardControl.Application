@@ -485,6 +485,10 @@ LockReleaseDelay:30
 [Labels]
 1.1[Goods track]1.4
 
+[Platforms]
+1.1,1.4:o                                ' platform over the track between the two coordinates
+3.1,2.2,2.6:u                            ' platform under the track, following it round a bend at 2.2
+
 [Gaps]
 2.3|2.4                                  ' occupancy gap on a link
 

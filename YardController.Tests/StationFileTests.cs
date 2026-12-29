@@ -78,6 +78,24 @@ public class StationFileTests
         Assert.IsEmpty(faults, $"{fileName} has routes that cannot be built as written");
     }
 
+    /// <summary>A platform is drawn straight between its coordinates, so the track has to run straight there.</summary>
+    [TestMethod]
+    [DataRow("Munkeröd.txt")]
+    [DataRow("Rotebro.txt")]
+    [DataRow("Öxnered.txt")]
+    public void EveryPlatformFollowsItsTrack(string fileName)
+    {
+        var topology = new UnifiedStationParser().Parse(File.ReadAllText(StationPath(fileName))).Topology;
+        Assert.IsNotEmpty(topology.Platforms);
+
+        var astray = topology.Platforms
+            .SelectMany(platform => platform.Coordinates.Zip(platform.Coordinates.Skip(1)))
+            .Where(stretch => !topology.Graph.RunsStraightBetween(stretch.First, stretch.Second))
+            .ToList();
+
+        Assert.IsEmpty(astray, string.Join(", ", astray));
+    }
+
     private static IEnumerable<((int From, int To) Pair, string? Payload)> RouteLines(IEnumerable<string> lines)
     {
         var inRoutes = false;

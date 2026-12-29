@@ -32,6 +32,32 @@ public static class TrackGraphExtensions
     }
 
     /// <summary>
+    /// Whether the track runs from one coordinate to another in a straight line, over however many
+    /// links. Neither has to be a node: a long link passes coordinates the station file never names.
+    /// </summary>
+    public static bool RunsStraightBetween(this TrackGraph graph, GridCoordinate from, GridCoordinate to)
+    {
+        var (rows, columns) = (to.Row - from.Row, to.Column - from.Column);
+
+        var linksOnTheLine = graph.Links
+            .Select(link => (From: link.FromNode.Coordinate, To: link.ToNode.Coordinate))
+            .Where(link => IsOnTheLine(link.From) && IsOnTheLine(link.To))
+            .Select(link => (Start: Math.Min(Along(link.From), Along(link.To)), End: Math.Max(Along(link.From), Along(link.To))))
+            .OrderBy(link => link.Start);
+
+        var reached = 0;
+        foreach (var (start, end) in linksOnTheLine)
+        {
+            if (start > reached) break;
+            reached = Math.Max(reached, end);
+        }
+        return reached >= Along(to);
+
+        bool IsOnTheLine(GridCoordinate at) => (at.Row - from.Row) * columns == (at.Column - from.Column) * rows;
+        int Along(GridCoordinate at) => (at.Row - from.Row) * rows + (at.Column - from.Column) * columns;
+    }
+
+    /// <summary>
     /// The link by which one coordinate reaches out towards another that need not be its
     /// neighbour. A crossover's arm runs the length of a diagonal, so the far end of it is named
     /// by a coordinate several cells away; the link taken is then the first step towards it, however

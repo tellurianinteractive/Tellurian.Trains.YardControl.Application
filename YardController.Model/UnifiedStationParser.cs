@@ -62,8 +62,8 @@ public partial class UnifiedStationParser
     [GeneratedRegex(@"^(\d+)(!?):(\d+\.\d+),(\d+\.\d+)$")]
     private static partial Regex OccupancySectionPattern();
 
-    // Platform pattern: coord,coord:side, where side is u (under) or o (over)
-    [GeneratedRegex(@"^(\d+\.\d+),(\d+\.\d+):([uoUO])$")]
+    // Platform pattern: coord,coord[,coord…]:side, where side is u (under) or o (over)
+    [GeneratedRegex(@"^(\d+\.\d+(?:,\d+\.\d+)+):([uoUO])$")]
     private static partial Regex PlatformPattern();
 
     // Section header pattern
@@ -908,9 +908,9 @@ public partial class UnifiedStationParser
 
     /// <summary>
     /// Parses one line of the [Platforms] section: <c>from,to:side</c>, where side is
-    /// <c>u</c> for a platform under the track and <c>o</c> for one over it. The pair of
-    /// coordinates names the stretch of track the platform runs alongside, not track of its
-    /// own, so it is spelled column-first like every other coordinate pair.
+    /// <c>u</c> for a platform under the track and <c>o</c> for one over it. The coordinates
+    /// name the stretch of track the platform runs alongside, not track of its own. A platform
+    /// that follows its track round a bend names each bend too: <c>from,bend,to:side</c>.
     /// </summary>
     private void ParsePlatformLine(string line, List<PlatformDefinition> platforms)
     {
@@ -921,34 +921,29 @@ public partial class UnifiedStationParser
             return;
         }
 
-        var from = GridCoordinate.Parse(match.Groups[1].Value);
-        var to = GridCoordinate.Parse(match.Groups[2].Value);
-        var side = char.ToLowerInvariant(match.Groups[3].Value[0]) == 'o'
+        var coordinates = match.Groups[1].Value.Split(',').Select(GridCoordinate.Parse).ToList();
+        var side = char.ToLowerInvariant(match.Groups[2].Value[0]) == 'o'
             ? PlatformSide.Over
             : PlatformSide.Under;
 
-        platforms.Add(new PlatformDefinition(from, to, side));
+        platforms.Add(new PlatformDefinition(coordinates, side));
     }
 
     /// <summary>
-    /// A platform serves a stretch of track, so both its ends must be coordinates on the track
-    /// and they must not be the same one. Passengers board along one track, so the stretch runs
-    /// within a single row; a platform spanning rows would be drawn as a slanting band and is
-    /// almost certainly a typo.
+    /// The band is drawn straight between a platform's coordinates, so the track must run straight
+    /// there too; where it does not, a bend is missing or a coordinate is mistyped.
     /// </summary>
     private void ValidatePlatforms(TrackGraph graph, List<PlatformDefinition> platforms)
     {
         foreach (var platform in platforms)
         {
-            if (graph.GetNode(platform.From) is null)
-                LogPlatformCoordinateNotInGraph(platform.From);
-            if (graph.GetNode(platform.To) is null)
-                LogPlatformCoordinateNotInGraph(platform.To);
-
-            if (platform.From == platform.To)
-                LogPlatformWithoutLength(platform.From);
-            else if (platform.From.Row != platform.To.Row)
-                LogPlatformSpansRows(platform.From, platform.To);
+            foreach (var (from, to) in platform.Coordinates.Zip(platform.Coordinates.Skip(1)))
+            {
+                if (from == to)
+                    LogPlatformWithoutLength(from);
+                else if (!graph.RunsStraightBetween(from, to))
+                    LogPlatformLeavesTrack(from, to);
+            }
         }
     }
 
@@ -1428,14 +1423,11 @@ public partial class UnifiedStationParser
     [LoggerMessage(Level = LogLevel.Warning, Message = "Malformed platform line: {Line}")]
     private partial void LogMalformedPlatformLine(string line);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Platform ends at {Coordinate}, which is not on any track")]
-    private partial void LogPlatformCoordinateNotInGraph(GridCoordinate coordinate);
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Platform at {Coordinate} starts and ends at the same coordinate")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Platform names {Coordinate} twice in a row")]
     private partial void LogPlatformWithoutLength(GridCoordinate coordinate);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Platform {From}-{To} spans more than one row")]
-    private partial void LogPlatformSpansRows(GridCoordinate from, GridCoordinate to);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Platform {From}-{To} does not follow a straight track; name every bend between its ends")]
+    private partial void LogPlatformLeavesTrack(GridCoordinate from, GridCoordinate to);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Malformed occupancy section line: {Line}")]
     private partial void LogMalformedOccupancySectionLine(string line);

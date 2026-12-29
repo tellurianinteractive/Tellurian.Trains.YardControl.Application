@@ -179,6 +179,7 @@ row.col[Text label]row.col
 [Platforms]
 row.col,row.col:u                        ' platform under the track between the two coordinates
 row.col,row.col:o                        ' o = over the track
+row.col,row.col,row.col:u                ' one coordinate more for each bend in the track
 
 [Gaps]
 row.col|row.col                          ' gap on a specific link
@@ -355,11 +356,12 @@ starting or ending at it is demoted to a shunting route like one at a shunting d
 
 ### Platforms
 
-A platform (*plattform*) is declared in `[Platforms]` as `from,to:side`. The coordinate pair names the
-stretch of track the platform serves — it is not track of its own, so it is spelled column-first like
-every other pair — and the side letter says where the platform is drawn: `u` under that track, `o` over
-it. `UnifiedStationParser.ValidatePlatforms()` warns unless both ends are graph nodes, they differ, and
-they share a row; passengers board along one track, so a platform spanning rows is almost certainly a typo.
+A platform (*plattform*) is declared in `[Platforms]` as `from,to:side`, or `from,bend,…,to:side` where
+its track bends. The coordinates name the stretch of track the platform serves — it is not track of its
+own — and the side letter says where the platform is drawn: `u` under that track, `o` over it.
+`UnifiedStationParser.ValidatePlatforms()` warns unless the track runs straight between each two of them
+(`RunsStraightBetween()`), since the band is drawn straight there. A platform may end partway along a long
+link, at a coordinate that is no graph node.
 
 `YardView` draws it as a band of `PlatformWidth` (150% of the track width) offset perpendicular to the
 stretch, so a platform alongside a slanting run keeps the same `PlatformGap` its whole length. The colour
@@ -369,8 +371,10 @@ drawn **first**, under every other layer: nothing on the diagram may end up hidd
 background patch is sized to clear the track line rather than the glyphs for the same reason — a patch
 the height of the text would reach past the gap and cut a notch out of the platform behind it.
 
-`PlatformOffset()` reads the side off the *drawn* diagram, so the inverted view — a half turn of the whole
-yard — draws an `Under` platform above its track: the same side of the same track, seen from the other end.
+`PlatformLine.Beside()` holds the geometry. At a bend the two offset lines are carried on to where they
+meet, so the gap to the rails is the same all the way round. The side is decided once for the whole
+platform, from the way it runs end to end, so it never changes sides at a bend. It is the same side of the
+same track in the inverted view, a half turn of the whole yard, which draws an `Under` platform above it.
 
 ### Uncontrolled Track
 

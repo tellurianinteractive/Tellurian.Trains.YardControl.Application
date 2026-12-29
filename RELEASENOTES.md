@@ -8,6 +8,8 @@ Released 2026-12-29
 - **Separate feedback addresses for points** — a motor address in `[Points]` can be paired with the address that reports where the point stands, e.g. `@801;901`. Commands and locks still go to the motor address, but the position shown follows the feedback address only, and is unknown until it first reports. See *Position Feedback* in the README.
 - **Point numbers can be hidden** — a *Show point numbers* checkbox in the footer shows or hides them. While they are hidden, points cannot be thrown by tapping the diagram.
 
+- **Platforms can follow a bend** — a platform in `[Platforms]` can name more than two coordinates, e.g. `7.38,6.39,6.42:u`, one for each bend in the track. It is drawn as one continuous band, instead of separate pieces that did not meet at the bend.
+
 ### Changes
 
 - **Point numbers are placed beside the straight track**, opposite the side the diverging track leaves to, as in EBICOS. They no longer overlap at crossed crossovers or touch the tracks.

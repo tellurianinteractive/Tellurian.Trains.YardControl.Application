@@ -508,7 +508,7 @@ public static class UnifiedStationWriter
 
         sb.AppendLine("[Platforms]");
         foreach (var platform in platforms)
-            sb.AppendLine(CultureInfo.InvariantCulture, $"{platform.From},{platform.To}:{(platform.Side == PlatformSide.Over ? 'o' : 'u')}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"{string.Join(',', platform.Coordinates)}:{(platform.Side == PlatformSide.Over ? 'o' : 'u')}");
         sb.AppendLine();
     }
 

@@ -93,10 +93,12 @@ public record LabelDefinition(string Text, GridCoordinate Start, GridCoordinate 
 /// A platform (<i>plattform</i>) running alongside a stretch of track, drawn as a band beside
 /// the rails rather than on them: it is where passengers stand, not something a train runs over.
 /// </summary>
-/// <param name="From">One end of the stretch the platform serves.</param>
-/// <param name="To">The other end.</param>
+/// <param name="Coordinates">
+/// The stretch the platform serves, from one end to the other: its two ends, and between them
+/// every place where the track bends.
+/// </param>
 /// <param name="Side">Which side of the track the platform lies on.</param>
-public record PlatformDefinition(GridCoordinate From, GridCoordinate To, PlatformSide Side);
+public record PlatformDefinition(IReadOnlyList<GridCoordinate> Coordinates, PlatformSide Side);
 
 /// <summary>
 /// A gap (occupancy divider/insulated joint) at a node or on a link.

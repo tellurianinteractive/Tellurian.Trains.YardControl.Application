@@ -80,15 +80,10 @@
          a shade darker than free track, and standing clear of it by a gap. It carries no state
          and never changes colour, so it lies under every other layer and nothing on the diagram
          ends up hidden behind it. -->
-    <g id="platforms" stroke-width="@F(PlatformWidth)" fill="none" stroke-linecap="butt">
+    <g id="platforms" stroke-width="@F(PlatformWidth)" fill="none" stroke-linecap="butt" stroke-linejoin="miter">
         @foreach (var platform in Topology.Platforms)
         {
-            var (fromX, fromY) = ToPixel(platform.From);
-            var (toX, toY) = ToPixel(platform.To);
-            var (offsetX, offsetY) = PlatformOffset(fromX, fromY, toX, toY, platform.Side);
-            <line x1="@F(fromX + offsetX)" y1="@F(fromY + offsetY)"
-                  x2="@F(toX + offsetX)" y2="@F(toY + offsetY)"
-                  stroke="@EbicosColours.Platform" />
+            <polyline points="@PlatformPoints(platform)" stroke="@EbicosColours.Platform" />
         }
     </g>
 
@@ -1374,37 +1369,20 @@
     }
 
     /// <summary>
-    /// How far and in which direction a platform is shifted off the stretch it serves. The shift
-    /// is perpendicular to the track, so a platform alongside a slanting stretch keeps the same
-    /// gap its whole length. <see cref="PlatformSide"/> reads off the drawn diagram, and the
-    /// inverted view turns the whole yard half a turn, so there an "under" platform is drawn
-    /// above its track — the same side of the same track, seen from the other end of the yard.
+    /// The centre line of a platform, ready for a <c>polyline</c>. The geometry is
+    /// <see cref="PlatformLine"/>'s; this only finds the track as it is drawn.
     /// </summary>
-    private (double X, double Y) PlatformOffset(double x1, double y1, double x2, double y2, PlatformSide side)
-    {
-        var isDownwards = (side == PlatformSide.Under) != IsInverted;
-
-        var dx = x2 - x1;
-        var dy = y2 - y1;
-        var length = Math.Sqrt(dx * dx + dy * dy);
-        if (length == 0) return (0, isDownwards ? PlatformDistance : -PlatformDistance);
-
-        // The perpendicular of the stretch, turned to point to the side the platform lies on.
-        // A stretch running straight up and down has no such side; its perpendicular is level
-        // either way, so it is left as it comes out.
-        var perpX = -dy / length;
-        var perpY = dx / length;
-        if (Math.Abs(perpY) > 0.001 && perpY > 0 != isDownwards) (perpX, perpY) = (-perpX, -perpY);
-
-        return (perpX * PlatformDistance, perpY * PlatformDistance);
-    }
+    private string? PlatformPoints(PlatformDefinition platform) =>
+        PointsAttribute(PlatformLine.Beside(
+            [.. platform.Coordinates.Select(ToPixel).Select(p => ((double)p.x, (double)p.y))],
+            platform.Side, IsInverted, PlatformDistance));
 
     /// <summary>
     /// The break across the arm a point is turned away from, ready for a <c>polygon</c>. The
     /// geometry is <see cref="TrackCutOff"/>'s; this only turns it into the points attribute.
     /// </summary>
     private string? PointCutOff(int sx, int sy, int towardX, int towardY, double alongX, double alongY) =>
-        Polygon(TrackCutOff.AtPoint(sx, sy, towardX, towardY, alongX, alongY, TrackThickness));
+        PointsAttribute(TrackCutOff.AtPoint(sx, sy, towardX, towardY, alongX, alongY, TrackThickness));
 
     /// <summary>
     /// The break across an arm of a way through a plain crossing that is not laid. A crossing is
@@ -1412,9 +1390,9 @@
     /// <see cref="PointCutOff"/>.
     /// </summary>
     private string? CrossingCutOff(int cx, int cy, int armX, int armY, double alongX, double alongY) =>
-        Polygon(TrackCutOff.AtCrossing(cx, cy, armX, armY, alongX, alongY, TrackThickness));
+        PointsAttribute(TrackCutOff.AtCrossing(cx, cy, armX, armY, alongX, alongY, TrackThickness));
 
-    private static string? Polygon((double X, double Y)[]? corners) =>
+    private static string? PointsAttribute((double X, double Y)[]? corners) =>
         corners is null ? null : string.Join(' ', corners.Select(corner => $"{F(corner.X)},{F(corner.Y)}"));
 
     /// <summary>The end of the link that is not the coordinate given.</summary>
