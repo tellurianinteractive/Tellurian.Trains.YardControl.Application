@@ -447,19 +447,19 @@ public sealed partial class NumericKeypadControllerInputs(ILogger<NumericKeypadC
                 var isAlreadyInPosition = _pointPositionService.GetPosition(_currentStation, number) == position;
                 foreach (var pc in cascaded)
                     await _yardController.SendPointSetCommandsAsync(pc, stoppingToken);
+
+                // Notify for any cascaded slaves so the UI position service updates them too.
+                // (In production, hardware feedback would update them; in dev mode the notification is the only signal.)
+                // They carry no words and go first: the operator is told about the point they set,
+                // not about the ones a coupling moved with it, and the last message is the one read.
+                foreach (var slave in cascaded.Skip(1))
+                    _pointNotificationService.NotifyPointSet(_currentStation, slave, "", role);
+
                 var localizedPosition = Messages.LocalizedPosition(pointCommand.Position);
                 if (isAlreadyInPosition)
                     _pointNotificationService.NotifyPointAlreadyInPosition(_currentStation, pointCommand, string.Format(CultureInfo.CurrentCulture, Messages.PointAlreadyInPosition, pointCommand.Number, localizedPosition), role);
                 else
                     _pointNotificationService.NotifyPointSet(_currentStation, pointCommand, string.Format(CultureInfo.CurrentCulture, Messages.PointSet, pointCommand.Number, localizedPosition), role);
-
-                // Notify for any cascaded slaves so the UI position service updates them too.
-                // (In production, hardware feedback would update them; in dev mode the notification is the only signal.)
-                foreach (var slave in cascaded.Skip(1))
-                {
-                    var slavePosition = Messages.LocalizedPosition(slave.Position);
-                    _pointNotificationService.NotifyPointSet(_currentStation, slave, string.Format(CultureInfo.CurrentCulture, Messages.PointSet, slave.Number, slavePosition), role);
-                }
             }
             else if (inputKeys.IsTrainRouteCommand)
             {

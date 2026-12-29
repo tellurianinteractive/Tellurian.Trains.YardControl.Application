@@ -379,6 +379,27 @@ public class NumericKeypadControllerInputTests
     }
 
     [TestMethod]
+    public async Task VerifyMessageNamesThePointSetAndNotTheOneCoupledToIt()
+    {
+        var yardData = ServiceProvider.GetRequiredService<TestYardDataService>();
+        yardData.AddPoint(new Point(102, [801], [801], 1000,
+            Slaves: [new SlaveCommand(PointPosition.Diverging, 104, PointPosition.Straight)]));
+        yardData.AddPoint(new Point(104, [802], [802], 1000));
+        var results = new List<PointResult>();
+        ServiceProvider.GetRequiredService<IPointNotificationService>().PointChanged += results.Add;
+        Type("102-");
+
+        await Sut.StartAsync(default);
+        await Task.Delay(300, default);
+        await Sut.StopAsync(default);
+
+        // Both are reported, since the diagram has to move both, but only 102 has words to show.
+        CollectionAssert.AreEqual(new[] { 104, 102 }, results.Select(r => r.PointNumber).ToArray());
+        Assert.AreEqual("", results[0].Message);
+        StringAssert.Contains(results[1].Message, "102");
+    }
+
+    [TestMethod]
     public async Task VerifyPointCommandsAlwaysSent()
     {
         var yardData = ServiceProvider.GetRequiredService<TestYardDataService>();
