@@ -1215,9 +1215,8 @@ public partial class UnifiedStationParser
         else if (payloadPart is null)
         {
             // Fully auto-derived: from-to (no colon)
-            var pointCommands = DeriveRoutePoints(fromSignal, toSignal, graph, pointDefinitions, signalDefinitions);
-            if (pointCommands is not null)
-                commands.Add(new TrainRouteCommand(fromSignal, toSignal, TrainRouteState.Unset, pointCommands) { Address = routeAddress });
+            if (DeriveRoute(fromSignal, toSignal, graph, pointDefinitions, signalDefinitions) is { } derived)
+                commands.Add(derived with { Address = routeAddress });
             else
                 LogRouteNotDerived(fromSignal, toSignal);
         }
@@ -1230,13 +1229,11 @@ public partial class UnifiedStationParser
             if (allFlankProtection)
             {
                 // Auto-derive on-route points, add manual flank protection
-                var onRoutePoints = DeriveRoutePoints(fromSignal, toSignal, graph, pointDefinitions, signalDefinitions);
                 var flankPoints = pointPositions.Select(pp => pp.ToPointCommand()).ToList();
 
-                if (onRoutePoints is not null)
+                if (DeriveRoute(fromSignal, toSignal, graph, pointDefinitions, signalDefinitions) is { } derived)
                 {
-                    var allPoints = onRoutePoints.Concat(flankPoints).ToList();
-                    commands.Add(new TrainRouteCommand(fromSignal, toSignal, TrainRouteState.Unset, allPoints) { Address = routeAddress });
+                    commands.Add(derived with { PointCommands = [.. derived.PointCommands, .. flankPoints], Address = routeAddress });
                 }
                 else
                 {
@@ -1266,22 +1263,23 @@ public partial class UnifiedStationParser
         if (route.Length < 2) return;
 
         var pointCommands = new List<PointCommand>();
+        var intermediateSignals = new List<int>();
         for (var i = 0; i < route.Length - 1; i++)
         {
+            if (i > 0 && int.TryParse(route[i], out var via)) intermediateSignals.Add(via);
             if (int.TryParse(route[i], out var from) && int.TryParse(route[i + 1], out var to))
             {
                 var baseRoute = commands.FirstOrDefault(c => c.FromSignal == from && c.ToSignal == to);
                 if (baseRoute != null)
+                {
                     pointCommands.AddRange(baseRoute.PointCommands);
+                    intermediateSignals.AddRange(baseRoute.IntermediateSignals);
+                }
             }
         }
 
         if (pointCommands.Count > 0)
         {
-            var intermediateSignals = route.Skip(1).Take(route.Length - 2)
-                .Where(s => int.TryParse(s, out _))
-                .Select(int.Parse)
-                .ToArray();
             commands.Add(new TrainRouteCommand(fromSignal, toSignal, TrainRouteState.Unset, pointCommands.Distinct())
             {
                 IntermediateSignals = intermediateSignals,
@@ -1333,7 +1331,11 @@ public partial class UnifiedStationParser
         }
     }
 
-    private IReadOnlyList<PointCommand>? DeriveRoutePoints(
+    /// <summary>
+    /// Finds the way between two signals and reads off it the points it sets and the signals it
+    /// passes. Null where a signal is missing or no track leads from one to the other.
+    /// </summary>
+    private TrainRouteCommand? DeriveRoute(
         int fromSignalNumber,
         int toSignalNumber,
         TrackGraph graph,
@@ -1356,7 +1358,11 @@ public partial class UnifiedStationParser
             return null;
         }
 
-        return graph.DeriveRoutePoints(path, pointDefinitions);
+        return new TrainRouteCommand(fromSignalNumber, toSignalNumber, TrainRouteState.Unset, graph.DeriveRoutePoints(path, pointDefinitions))
+        {
+            IntermediateSignals = TrackGraphExtensions.DeriveIntermediateSignals(path, fromSignal.DrivesRight, signalDefinitions),
+            IsDerived = true
+        };
     }
 
     #endregion

@@ -16,10 +16,17 @@ public record TrainRouteCommand(int FromSignal, int ToSignal, TrainRouteState St
     public bool HasAddress => Address.HasValue;
 
     /// <summary>
-    /// Intermediate signal numbers for composite routes (e.g., 64.66.72 → [66]).
+    /// Signals the route passes on its way, in order: those named by a composite route
+    /// (e.g., 64.66.72 → [66]), or found along the track of a derived one.
     /// Used by the GUI to trace the correct path through intermediate signals.
     /// </summary>
     public IReadOnlyList<int> IntermediateSignals { get; init; } = [];
+
+    /// <summary>
+    /// Whether the points and signals along the route were found from the topology rather than
+    /// spelled out in the station file.
+    /// </summary>
+    public bool IsDerived { get; init; }
 
     /// <summary>
     /// Gets points that are part of the physical route.

@@ -209,7 +209,7 @@ Offset:196
 
 ### Route Auto-Derivation
 
-`FindRoutePath()` uses edge-based Dijkstra weighted by Euclidean distance. `DeriveRoutePoints()` computes point positions based on which arm (straight vs diverging) appears in the path. Routes in `[Routes]` can be fully manual, fully auto-derived (no colon after signal pair), or mixed (explicit flank `x`-prefixed points + auto-derived on-route points).
+`FindRoutePath()` uses edge-based Dijkstra weighted by Euclidean distance. `DeriveRoutePoints()` computes point positions based on which arm (straight vs diverging) appears in the path. Routes in `[Routes]` can be fully manual, fully auto-derived (no colon after signal pair), or mixed (explicit flank `x`-prefixed points + auto-derived on-route points). An auto-derived route (`TrainRouteCommand.IsDerived`) also finds its `IntermediateSignals` through `DeriveIntermediateSignals()`: every signal along the path facing the way the route runs, except buffer stops and information points. A manual route has none — name them with a composite route.
 
 ### TrainRouteState Lifecycle
 

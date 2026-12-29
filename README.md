@@ -535,7 +535,7 @@ Track labels in the yard diagram (e.g., "Goods track", "Headshunt") can be trans
 
 ## Signals
 
-When a train route is set, the from signal and any intermediate signals are set to go (green). When a route is cleared, those signals are set back to stop (red), unless they are still needed by another active route.
+When a train route is set, the from signal and any intermediate signals are set to go (green). A route derived from the topology (`21-31`, or `21-31:x25+`) finds the signals it passes by itself; for a route with its points spelled out, name them in a composite route (`21-35:21.31.35`). When a route is cleared, those signals are set back to stop (red), unless they are still needed by another active route.
 
 The `//` command (cancel all routes) also sets all route signals to stop before releasing locks. The `**` command sets all signals to stop regardless of route state. A single signal is worked with `S[signal]+` (go) and `S[signal]-` (stop), which is the keypad's form of shift-clicking a signal on the diagram.
 

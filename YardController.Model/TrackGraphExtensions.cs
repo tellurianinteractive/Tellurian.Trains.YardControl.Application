@@ -1,4 +1,5 @@
-﻿using Tellurian.Trains.YardController.Model.Control;
+﻿using System.Globalization;
+using Tellurian.Trains.YardController.Model.Control;
 
 namespace Tellurian.Trains.YardController.Model;
 
@@ -350,6 +351,31 @@ public static class TrackGraphExtensions
             }
         }
 
+        return result;
+    }
+
+    /// <summary>
+    /// The signals a movement passes along a path, in the order it passes them: those facing the
+    /// way it runs, the signals at either end left out. Buffer stops and information points are
+    /// left out as well, since there is no signal there to give go.
+    /// </summary>
+    /// <param name="path">The links in the order the movement runs over them.</param>
+    public static IReadOnlyList<int> DeriveIntermediateSignals(
+        IReadOnlyList<TrackLink> path,
+        bool drivesRight,
+        IReadOnlyList<SignalDefinition> signals)
+    {
+        var result = new List<int>();
+        foreach (var link in path.SkipLast(1))
+        {
+            var reached = drivesRight ? link.ToNode.Coordinate : link.FromNode.Coordinate;
+            foreach (var signal in signals)
+            {
+                if (signal.Coordinate != reached || signal.DrivesRight != drivesRight) continue;
+                if (signal.Type.IsBufferStop || signal.Type.IsFictitious) continue;
+                if (int.TryParse(signal.Name, NumberStyles.None, CultureInfo.InvariantCulture, out var number)) result.Add(number);
+            }
+        }
         return result;
     }
 

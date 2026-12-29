@@ -1552,4 +1552,62 @@ public class UnifiedStationParserTests
     }
 
     #endregion
+
+    /// <summary>
+    /// One track with a point at 1.8. Running right from 10 it passes 11, 12 and, on the straight
+    /// leg, 13; 90 faces the other way, 91 is an information point and 14 stands on the other leg.
+    /// </summary>
+    private const string StationWithSignalsAlongRoutes = """
+        Test
+        [Tracks]
+        1.0-1.2-1.4-1.5-1.6-1.8-1.10-1.12
+        1.8-2.9-2.10-2.12
+        [Points]
+        1.8(1>)-2.9 @801
+        [Signals]
+        1.2:10>:h
+        1.2:<80:h
+        1.4:11>:d
+        1.5:<90:d
+        1.5:91>:g
+        1.6:12>:h
+        1.10:13>:h
+        1.12:20>:u
+        1.12:<70:h
+        2.10:14>:d
+        2.12:21>:u
+        [Routes]
+        10-20
+        10-21:x5+
+        70-80
+        10-12
+        12-20
+        12-21:1-
+        10-20:10.12.20
+        """;
+
+    [TestMethod]
+    [DataRow(0, "11,12,13", DisplayName = "Signals facing the way of the route, in order")]
+    [DataRow(1, "11,12,14", DisplayName = "Signals on the leg taken, with flank protection given")]
+    [DataRow(2, "90", DisplayName = "A route running left passes the signals facing left")]
+    [DataRow(5, "", DisplayName = "A route with its points spelled out finds none")]
+    [DataRow(6, "11,12,13", DisplayName = "A composite route includes those its parts pass")]
+    public void DerivedRoute_FindsTheSignalsItPasses(int routeIndex, string expected)
+    {
+        var routes = _parser.Parse(StationWithSignalsAlongRoutes).TrainRoutes;
+
+        Assert.HasCount(7, routes);
+        Assert.AreEqual(expected, string.Join(',', routes[routeIndex].IntermediateSignals));
+    }
+
+    [TestMethod]
+    public void DerivedRoutes_SurviveBeingWrittenAndReadAgain()
+    {
+        var original = _parser.Parse(StationWithSignalsAlongRoutes);
+
+        var reread = _parser.Parse(UnifiedStationWriter.Write(original));
+
+        static string Describe(TrainRouteCommand route) => $"{route} via {string.Join('.', route.IntermediateSignals)}";
+        CollectionAssert.AreEqual(original.TrainRoutes.Take(6).Select(Describe).ToArray(), reread.TrainRoutes.Take(6).Select(Describe).ToArray());
+    }
 }

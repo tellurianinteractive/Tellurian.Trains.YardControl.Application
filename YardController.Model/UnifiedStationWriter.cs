@@ -577,7 +577,13 @@ public static class UnifiedStationWriter
         foreach (var route in routes)
         {
             var addressSuffix = route.HasAddress ? $"  @{route.Address}" : "";
-            if (route.IntermediateSignals.Count > 0)
+            if (route.IsDerived)
+            {
+                // Only what was spelled out goes back: the rest is found again when the file is read.
+                var flank = string.Join(',', route.OffRoutePoints.Select(p => $"x{p.Number}{p.Position.Sign}"));
+                sb.AppendLine(CultureInfo.InvariantCulture, $"{route.FromSignal}-{route.ToSignal}{(flank.Length > 0 ? ":" : "")}{flank}{addressSuffix}");
+            }
+            else if (route.IntermediateSignals.Count > 0)
             {
                 // Composite route
                 var via = new List<int> { route.FromSignal };
