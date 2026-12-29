@@ -448,7 +448,9 @@ ones cut it, so it ends level with the track that passes over. A crossing has no
 measure against, so `AtCrossing()` measures **in the closed arm's own frame**: one pair of edges
 along that arm, the other parallel to the cut, which is what keeps a 45° arm from being cut with
 horizontal ends against a track that is not. Serving the points from that measurement instead turned
-every break on the diagram square to its own arm, which is not what a point draws.
+every break on the diagram square to its own arm, which is not what a point draws. Where neither arm is level
+but one is vertical (Öxnered's 362), `AtPoint()` swaps the axes, so the point is drawn as the usual one
+turned a quarter.
 
 `AtCrossing()` also begins the break where the track that passes over *ends*, not where the closed
 arm leaves the crossing: the two ways cross, so the first stretch of a closed arm lies under the

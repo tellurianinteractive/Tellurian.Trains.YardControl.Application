@@ -296,12 +296,12 @@
                 @if (position != PointPosition.Undefined)
                 {
                     // The arm the point is turned away from is the one that is closed, and the
-                    // cut across it runs parallel to the explicit end, which the topology always
-                    // spells as the diagonal arm.
-                    var (inactiveX, inactiveY) = position == PointPosition.Straight ? (divX, divY) : (strX, strY);
-                    var (expX, expY) = ToPixel(point.ExplicitEnd);
+                    // cut across it runs parallel to the diagonal arm.
+                    var (closed, open) = position == PointPosition.Straight
+                        ? ((divX, divY), (strX, strY))
+                        : ((strX, strY), (divX, divY));
 
-                    @if (PointCutOff(sx, sy, inactiveX, inactiveY, expX - sx, expY - sy) is { } pts)
+                    @if (PointCutOff(sx, sy, closed, open, ToPixel(point.ExplicitEnd)) is { } pts)
                     {
                         <polygon points="@pts" fill="@EbicosColours.Background" />
                     }
@@ -1381,8 +1381,8 @@
     /// The break across the arm a point is turned away from, ready for a <c>polygon</c>. The
     /// geometry is <see cref="TrackCutOff"/>'s; this only turns it into the points attribute.
     /// </summary>
-    private string? PointCutOff(int sx, int sy, int towardX, int towardY, double alongX, double alongY) =>
-        PointsAttribute(TrackCutOff.AtPoint(sx, sy, towardX, towardY, alongX, alongY, TrackThickness));
+    private string? PointCutOff(int sx, int sy, (int X, int Y) closed, (int X, int Y) open, (int X, int Y) explicitEnd) =>
+        PointsAttribute(TrackCutOff.AtPoint(sx, sy, closed, open, explicitEnd, TrackThickness));
 
     /// <summary>
     /// The break across an arm of a way through a plain crossing that is not laid. A crossing is

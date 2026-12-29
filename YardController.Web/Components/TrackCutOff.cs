@@ -17,6 +17,31 @@ namespace YardController.Web.Components;
 internal static class TrackCutOff
 {
     /// <summary>
+    /// The break across the closed arm of a point, whichever way its track runs. Where neither arm
+    /// is level but one is vertical, the point is the usual one turned a quarter: the two axes
+    /// change places, the break is measured as at any other point, and they are changed back.
+    /// </summary>
+    /// <param name="sx">The switch point, where both arms start.</param>
+    /// <param name="sy">Likewise.</param>
+    /// <param name="closed">A point along the arm the point is turned away from.</param>
+    /// <param name="open">A point along the arm it is set to.</param>
+    /// <param name="explicitEnd">The end the station file names, which at a level point is the diagonal arm.</param>
+    /// <param name="trackThickness">How thick the rails are drawn, which is what the cut must span.</param>
+    public static (double X, double Y)[]? AtPoint(
+        double sx, double sy, (double X, double Y) closed, (double X, double Y) open, (double X, double Y) explicitEnd, double trackThickness)
+    {
+        var hasLevelArm = closed.Y == sy || open.Y == sy;
+        var hasVerticalArm = closed.X == sx || open.X == sx;
+        if (hasLevelArm || !hasVerticalArm)
+            return AtPoint(sx, sy, closed.X, closed.Y, explicitEnd.X - sx, explicitEnd.Y - sy, trackThickness);
+
+        // Either arm may be the one the station file names, so the diagonal is picked out here.
+        var diagonal = closed.X == sx ? open : closed;
+        var turned = AtPoint(sy, sx, closed.Y, closed.X, diagonal.Y - sy, diagonal.X - sx, trackThickness);
+        return turned is null ? null : [.. turned.Select(corner => (corner.Y, corner.X))];
+    }
+
+    /// <summary>
     /// The four corners of the break across a point's closed arm, or null where there is no arm to
     /// cut. The patch is a parallelogram standing a track's thickness tall in the diagram's own
     /// frame, its other pair of edges parallel to the diagonal arm.

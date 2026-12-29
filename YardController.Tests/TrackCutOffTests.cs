@@ -97,6 +97,46 @@ public class TrackCutOffTests
     public void APointWhoseCutHasNoSlantDrawsNoBreak() =>
         Assert.IsNull(TrackCutOff.AtPoint(0, 0, 100, 0, 40, 0, TrackThickness));
 
+    /// <summary>
+    /// A point on a vertical track is the usual one turned a quarter, and so is its break,
+    /// whichever arm is closed and whichever of them the station file names.
+    /// </summary>
+    [TestMethod]
+    [DataRow(true, true, DisplayName = "Vertical arm closed, vertical arm named")]
+    [DataRow(true, false, DisplayName = "Vertical arm closed, diagonal arm named")]
+    [DataRow(false, true, DisplayName = "Diagonal arm closed, vertical arm named")]
+    [DataRow(false, false, DisplayName = "Diagonal arm closed, diagonal arm named")]
+    public void APointOnAVerticalTrackIsCutLikeOneOnALevelTrack(bool closesStraight, bool namesStraight)
+    {
+        (double X, double Y) level = (-80, 0), vertical = (0, -80), diagonalFromLevel = (-80, 80), diagonal = (80, -80);
+        var usual = closesStraight
+            ? TrackCutOff.AtPoint(0, 0, level, diagonalFromLevel, diagonalFromLevel, TrackThickness)
+            : TrackCutOff.AtPoint(0, 0, diagonalFromLevel, level, diagonalFromLevel, TrackThickness);
+
+        var named = namesStraight ? vertical : diagonal;
+        var turned = closesStraight
+            ? TrackCutOff.AtPoint(0, 0, vertical, diagonal, named, TrackThickness)
+            : TrackCutOff.AtPoint(0, 0, diagonal, vertical, named, TrackThickness);
+
+        Assert.IsNotNull(usual);
+        Assert.IsNotNull(turned);
+        for (var i = 0; i < 4; i++)
+        {
+            Assert.AreEqual(usual[i].Y, turned[i].X, 0.001);
+            Assert.AreEqual(usual[i].X, turned[i].Y, 0.001);
+        }
+    }
+
+    /// <summary>A point with a level arm is drawn from the end the station file names, as ever.</summary>
+    [TestMethod]
+    public void APointWithALevelArmIsNotTurned()
+    {
+        var direct = TrackCutOff.AtPoint(0, 0, 100, 0, 40, -40, TrackThickness)!;
+        var byArms = TrackCutOff.AtPoint(0, 0, (100, 0), (40, -40), (40, -40), TrackThickness)!;
+
+        CollectionAssert.AreEqual(direct, byArms);
+    }
+
     #endregion
 
     #region At a plain crossing
