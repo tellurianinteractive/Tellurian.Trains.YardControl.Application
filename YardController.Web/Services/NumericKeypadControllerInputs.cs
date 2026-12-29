@@ -1150,12 +1150,12 @@ public sealed partial class NumericKeypadControllerInputs(ILogger<NumericKeypadC
         if (hold)
         {
             _occupancyHoldService.Hold(_currentStation, sectionNumber);
-            _pointNotificationService.NotifyPointSet(_currentStation, PointCommand.Create(sectionNumber, PointPosition.Straight, []), string.Format(CultureInfo.CurrentCulture, Messages.OccupancySectionHeld, sectionNumber), role);
+            _pointNotificationService.NotifyOccupancyHoldChanged(_currentStation, string.Format(CultureInfo.CurrentCulture, Messages.OccupancySectionHeld, sectionNumber), role);
             return;
         }
 
         if (_occupancyHoldService.Release(_currentStation, sectionNumber))
-            _pointNotificationService.NotifyPointSet(_currentStation, PointCommand.Create(sectionNumber, PointPosition.Diverging, []), string.Format(CultureInfo.CurrentCulture, Messages.OccupancySectionReleased, sectionNumber), role);
+            _pointNotificationService.NotifyOccupancyHoldChanged(_currentStation, string.Format(CultureInfo.CurrentCulture, Messages.OccupancySectionReleased, sectionNumber), role);
         else
             _pointNotificationService.NotifyPointRejected(_currentStation, sectionNumber, string.Format(CultureInfo.CurrentCulture, Messages.OccupancySectionNotHeld, sectionNumber), role);
     }
@@ -1170,7 +1170,7 @@ public sealed partial class NumericKeypadControllerInputs(ILogger<NumericKeypadC
         var released = _occupancyHoldService.ReleaseAll(_currentStation);
         LogOccupancyHoldsReleased(released);
         if (released > 0)
-            _pointNotificationService.NotifyPointSet(_currentStation, PointCommand.Create(0, PointPosition.Diverging, []), string.Format(CultureInfo.CurrentCulture, Messages.OccupancySectionsReleased, released), role);
+            _pointNotificationService.NotifyOccupancyHoldChanged(_currentStation, string.Format(CultureInfo.CurrentCulture, Messages.OccupancySectionsReleased, released), role);
         else
             _pointNotificationService.NotifyPointRejected(_currentStation, 0, Messages.NoOccupancySectionsHeld, role);
     }

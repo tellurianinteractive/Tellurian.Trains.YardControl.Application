@@ -1,3 +1,5 @@
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using Tellurian.Trains.YardController.Model;
 using Tellurian.Trains.YardController.Model.Control;
@@ -179,5 +181,38 @@ public class OccupancyHoldTests
 
         Assert.IsFalse(latching.IsHeld("OtherStation", Holding));
         Assert.AreEqual(0, latching.HeldSections("OtherStation").Count);
+    }
+
+    /// <summary>
+    /// Stretches and points are numbered independently, so confirming a command for stretch 3 must
+    /// say nothing about point 3.
+    /// </summary>
+    [TestMethod]
+    [DataRow("T3+", true)]
+    [DataRow("T3+T3-", false)]
+    [DataRow("T3+T-", false)]
+    public async Task HoldCommandsAtTheKeypad_AreConfirmedAndMoveNoPoint(string keys, bool isHeld)
+    {
+        await using var services = ServiceProvider.InstanceForTesting;
+        var yardData = services.GetRequiredService<TestYardDataService>();
+        yardData.AddPoint(3, [803]);
+        yardData.AddOccupancySection(new OccupancySection(3, new GridCoordinate(2, 0), new GridCoordinate(2, 2), 903));
+        var results = new List<PointResult>();
+        services.GetRequiredService<IPointNotificationService>().PointChanged += results.Add;
+        var positions = services.GetRequiredService<IPointPositionService>();
+        var moved = new List<PointPositionFeedback>();
+        positions.PositionChanged += moved.Add;
+        services.GetRequiredService<TestKeyReader>().AddKeys(keys);
+        var sut = services.GetRequiredService<IHostedService>();
+
+        await sut.StartAsync(default);
+        await Task.Delay(400, default);
+        await sut.StopAsync(default);
+
+        Assert.AreEqual(isHeld, services.GetRequiredService<IOccupancyHoldService>().IsHeld(yardData.CurrentStationName, 3));
+        Assert.IsNotEmpty(results);
+        Assert.IsTrue(results.All(result => result.ActionResult == PointActionResult.OccupancyHoldChanged && !string.IsNullOrEmpty(result.Message)));
+        Assert.IsEmpty(moved);
+        Assert.AreEqual(PointPosition.Undefined, positions.GetPosition(yardData.CurrentStationName, 3));
     }
 }

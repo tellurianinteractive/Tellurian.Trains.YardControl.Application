@@ -12,6 +12,12 @@ public interface IPointNotificationService
     void NotifyPointRejected(string stationName, int pointNumber, string reason, OperatorRole? audience = null);
     void NotifyPointLocked(string stationName, PointCommand point, string reason, OperatorRole? audience = null);
     void NotifyPointAlreadyInPosition(string stationName, PointCommand point, string message, OperatorRole? audience = null);
+
+    /// <summary>
+    /// Confirms a command holding or freeing detection stretches. It travels with the point messages
+    /// because it is answered in the same place, but it says nothing about any point.
+    /// </summary>
+    void NotifyOccupancyHoldChanged(string stationName, string message, OperatorRole? audience = null);
 }
 
 /// <param name="Audience">
@@ -31,5 +37,6 @@ public enum PointActionResult
     Set,
     Rejected,
     Locked,
-    AlreadyInPosition
+    AlreadyInPosition,
+    OccupancyHoldChanged
 }

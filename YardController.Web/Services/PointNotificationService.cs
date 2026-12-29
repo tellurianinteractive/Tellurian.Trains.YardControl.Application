@@ -25,4 +25,9 @@ public sealed class PointNotificationService : IPointNotificationService
     {
         PointChanged?.Invoke(new PointResult(stationName, point.Number, PointActionResult.AlreadyInPosition, point, message, audience));
     }
+
+    public void NotifyOccupancyHoldChanged(string stationName, string message, OperatorRole? audience = null)
+    {
+        PointChanged?.Invoke(new PointResult(stationName, 0, PointActionResult.OccupancyHoldChanged, Message: message, Audience: audience));
+    }
 }
