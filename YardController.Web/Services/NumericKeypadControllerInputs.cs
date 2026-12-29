@@ -781,7 +781,7 @@ public sealed partial class NumericKeypadControllerInputs(ILogger<NumericKeypadC
         if (trainRouteCommand.IsSet)
         {
             // A queued route's points are becoming locked: nothing may take them from under it.
-            if (CurrentLockings.CanReserveLocksFor(trainRouteCommand) && (fromQueue || !ConflictsWithQueuedRoute(trainRouteCommand, _queuedRoutes.Count)))
+            if (IsFreeOfActiveRoutes(trainRouteCommand) && (fromQueue || !ConflictsWithQueuedRoute(trainRouteCommand, _queuedRoutes.Count)))
             {
                 CurrentLockings.ReserveLocks(trainRouteCommand);
                 if (trainRouteCommand.HasAddress)
@@ -976,7 +976,7 @@ public sealed partial class NumericKeypadControllerInputs(ILogger<NumericKeypadC
             var queued = _queuedRoutes[i];
             if (!queued.StationName.Equals(_currentStation, StringComparison.OrdinalIgnoreCase))
                 continue;
-            if (CurrentLockings.CanReserveLocksFor(queued.Route) && !ConflictsWithQueuedRoute(queued.Route, i))
+            if (IsFreeOfActiveRoutes(queued.Route) && !ConflictsWithQueuedRoute(queued.Route, i))
             {
                 _queuedRoutes.RemoveAt(i);
                 i--;
@@ -988,9 +988,18 @@ public sealed partial class NumericKeypadControllerInputs(ILogger<NumericKeypadC
     }
 
     /// <summary>
+    /// True if no active route stands in the way: neither one holding a point this route needs,
+    /// nor, where one of the two runs over no points, one covering the same track.
+    /// </summary>
+    private bool IsFreeOfActiveRoutes(TrainRouteCommand route) =>
+        CurrentLockings.CanReserveLocksFor(route) &&
+        !CurrentLockings.CurrentRoutes.Any(active => _topology.ShareTrackWithoutPoints(route, active));
+
+    /// <summary>
     /// True if the route needs a point that one of the first <paramref name="count"/> queued routes
     /// of this station is waiting to lock: the same point at the other position, or the same
-    /// on-route point at all, which is what an active route would also refuse.
+    /// on-route point at all, which is what an active route would also refuse. Where one of the two
+    /// runs over no points, the same track counts instead.
     /// </summary>
     private bool ConflictsWithQueuedRoute(TrainRouteCommand route, int count)
     {
@@ -998,6 +1007,7 @@ public sealed partial class NumericKeypadControllerInputs(ILogger<NumericKeypadC
         {
             var queued = _queuedRoutes[i];
             if (!queued.StationName.Equals(_currentStation, StringComparison.OrdinalIgnoreCase)) continue;
+            if (_topology.ShareTrackWithoutPoints(route, queued.Route)) return true;
             foreach (var wanted in route.PointCommands)
             {
                 foreach (var waiting in queued.Route.PointCommands)

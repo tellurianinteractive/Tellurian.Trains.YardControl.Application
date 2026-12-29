@@ -166,6 +166,18 @@ public static class TrainPositionExtensions
         }
 
         /// <summary>
+        /// Whether two routes are in each other's way on track where no point can tell. Routes are
+        /// otherwise kept apart by the points they share, so this only answers for a pair where at
+        /// least one of them runs over no point at all. Routes that merely meet at a signal share
+        /// no track, and one may be set after the other.
+        /// </summary>
+        public bool ShareTrackWithoutPoints(TrainRouteCommand route, TrainRouteCommand other)
+        {
+            if (route.OnRoutePoints.Any() && other.OnRoutePoints.Any()) return false;
+            return topology.RouteLinksInOrder(route).Intersect(topology.RouteLinksInOrder(other)).Any();
+        }
+
+        /// <summary>
         /// Which way a movement runs over a route. A route is set for one movement, so its from
         /// signal answers for the whole of it — including the stretch at a signal facing the
         /// other way. Null where the from signal is not in the topology.

@@ -303,6 +303,60 @@ public class NumericKeypadControllerInputTests
         await Sut.StopAsync(default);
     }
 
+    /// <summary>
+    /// Plain track 1.0-1.15 with a point at 1.12. Routes 21-31 and 31-41 follow each other over
+    /// track without points; 52-22 comes the other way, over point 1 and then the same track.
+    /// </summary>
+    private void ArrangeRoutesWithoutPoints()
+    {
+        var yardData = ServiceProvider.GetRequiredService<TestYardDataService>();
+        var data = new UnifiedStationParser().Parse("""
+            Test
+            [Tracks]
+            1.0-1.3-1.6-1.9-1.12-1.15
+            1.12-2.13-2.15
+            [Points]
+            1.12(1>)-2.13 @801
+            [Signals]
+            1.3:21>:h
+            1.3:<22:h
+            1.6:31>:h
+            1.9:41>:h
+            1.15:<52:h
+            [Routes]
+            21-31
+            31-41
+            52-22
+            """);
+        yardData.SetTopology(data.Topology);
+        foreach (var point in data.Points) yardData.AddPoint(point);
+        foreach (var route in data.TrainRoutes) yardData.AddTrainRoute(route);
+        Assert.HasCount(3, data.TrainRoutes);
+        Assert.IsEmpty(data.TrainRoutes[0].PointCommands, "Route 21-31 is meant to have no points.");
+        Assert.IsNotEmpty(data.TrainRoutes[2].PointCommands, "Route 52-22 is meant to have a point.");
+    }
+
+    [TestMethod]
+    [DataRow("2131#", "21", DisplayName = "Set when nothing is in the way")]
+    [DataRow("2131#3141#", "21,31", DisplayName = "The next route on may follow it")]
+    [DataRow("2131#2131#", "21", DisplayName = "The same route is not set twice")]
+    [DataRow("2131#5222#", "21", DisplayName = "An opposing route over the same track waits")]
+    [DataRow("5222#2131#", "52", DisplayName = "It waits for an opposing route over the same track")]
+    [DataRow("5222#2131#22/", "21", DisplayName = "It is set once the opposing route is cleared")]
+    [DataRow("2131#5222#3141#", "21", DisplayName = "A queued route holds its track against later ones")]
+    public async Task VerifyRouteWithoutPoints(string keys, string expectedActive)
+    {
+        ArrangeRoutesWithoutPoints();
+        var lockings = ServiceProvider.GetRequiredService<TrainRouteLockingsManager>().GetForStation("");
+        Type(keys);
+
+        await Sut.StartAsync(default);
+        await Task.Delay(600, default);
+
+        Assert.AreEqual(expectedActive, string.Join(',', lockings.CurrentRoutes.Select(r => r.FromSignal)));
+        await Sut.StopAsync(default);
+    }
+
     [TestMethod]
     public async Task VerifyPointCommandsAlwaysSent()
     {
@@ -943,7 +997,6 @@ public class NumericKeypadControllerInputTests
         foreach (var section in data.OccupancySections) yardData.AddOccupancySection(section);
         yardData.AddSignal(new Signal("21", 500) { Type = SignalType.InboundMain });
         yardData.AddSignal(new Signal("81", 501) { Type = SignalType.OutboundMain });
-        // A route with no points at all counts as undefined, so the route carries one.
         yardData.AddPoint(1, [801], 1000);
         yardData.AddTrainRoute(new TrainRouteCommand(21, 81, TrainRouteState.SetMain,
             [new PointCommand(1, PointPosition.Straight)]));
@@ -978,7 +1031,6 @@ public class NumericKeypadControllerInputTests
         yardData.AddSignal(new Signal("21", 500) { Type = SignalType.InboundMain });
         yardData.AddSignal(new Signal("22", 502) { Type = SignalType.MainDwarf });
         yardData.AddSignal(new Signal("81", 501) { Type = SignalType.OutboundMain });
-        // A route with no points at all counts as undefined, so the route carries one.
         yardData.AddPoint(1, [801], 1000);
         yardData.AddTrainRoute(new TrainRouteCommand(21, 81, TrainRouteState.SetMain,
             [new PointCommand(1, PointPosition.Straight)]));
@@ -1383,7 +1435,6 @@ public class NumericKeypadControllerInputTests
         foreach (var section in data.OccupancySections) yardData.AddOccupancySection(section);
         yardData.AddSignal(new Signal("21", 500) { Type = SignalType.InboundMain });
         yardData.AddSignal(new Signal("81", 501) { Type = SignalType.OutboundMain });
-        // A route with no points at all counts as undefined, so the route carries one.
         yardData.AddPoint(1, [801], 1000);
         yardData.AddTrainRoute(new TrainRouteCommand(21, 81, TrainRouteState.SetMain,
             [new PointCommand(1, PointPosition.Straight)]));

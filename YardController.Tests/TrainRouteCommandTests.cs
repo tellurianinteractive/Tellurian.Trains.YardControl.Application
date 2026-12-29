@@ -113,11 +113,12 @@ public class TrainRouteCommandTests
     }
 
     [TestMethod]
-    public void IsUndefined_ReturnsTrue_WhenSetCommandHasNoPointCommands()
+    public void IsUndefined_ReturnsFalse_WhenSetCommandHasNoPointCommands()
     {
+        // A route over plain track, from one signal to the next, has no points to set.
         var route = new TrainRouteCommand(21, 31, TrainRouteState.SetMain, []);
 
-        Assert.IsTrue(route.IsUndefined);
+        Assert.IsFalse(route.IsUndefined);
     }
 
     [TestMethod]

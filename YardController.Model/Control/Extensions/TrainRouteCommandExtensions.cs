@@ -13,10 +13,14 @@ public static class TrainRouteCommandExtensions
         public bool IsTeardown =>
             command.State.IsTeardown;
 
+        /// <summary>
+        /// True where the command names no route that could be set. A route without any points is
+        /// not undefined: it runs over plain track from one signal to the next.
+        /// </summary>
         public bool IsUndefined =>
             ((command.State == TrainRouteState.SetMain || command.State == TrainRouteState.SetShunting) && command.FromSignal == 0) ||
             command.ToSignal == 0 ||
-            (command.IsSet && (!command.PointCommands.Any() || command.PointCommands.All(p => p.IsUndefined)));
+            (command.IsSet && command.PointCommands.Any() && command.PointCommands.All(p => p.IsUndefined));
 
         public bool IsInConflictWith(TrainRouteCommand other) =>
             command.PointCommands.Any(p => other.PointCommands.Any(op => op.Number == p.Number && op.Position != p.Position));
