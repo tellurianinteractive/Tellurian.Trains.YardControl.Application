@@ -132,16 +132,23 @@ public sealed partial class YardDataService : IYardDataService, IDisposable
         var directory = Path.GetDirectoryName(filePath)!;
         var fileName = Path.GetFileName(filePath);
 
-        var watcher = new FileSystemWatcher(directory, fileName)
+        // The watcher compares names character by character, so it would miss a file whose accented
+        // letters are spelled otherwise on disk than in the configuration. It is given every file
+        // of the kind, and the name is compared here instead.
+        var watcher = new FileSystemWatcher(directory, $"*{Path.GetExtension(fileName)}")
         {
             NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.Size | NotifyFilters.FileName | NotifyFilters.CreationTime,
             EnableRaisingEvents = true
         };
 
         // Editors that save atomically (write to temp, then rename) fire Renamed/Created instead of Changed.
-        watcher.Changed += (_, e) => OnFileChanged(stationName, e.FullPath);
-        watcher.Created += (_, e) => OnFileChanged(stationName, e.FullPath);
-        watcher.Renamed += (_, e) => OnFileChanged(stationName, e.FullPath);
+        void OnEvent(object sender, FileSystemEventArgs e)
+        {
+            if (fileName.IsSameFileNameAs(e.Name)) OnFileChanged(stationName, e.FullPath);
+        }
+        watcher.Changed += OnEvent;
+        watcher.Created += OnEvent;
+        watcher.Renamed += OnEvent;
         watcher.Error += (_, e) => LogFileWatcherError(e.GetException(), stationName);
         _stationWatchers[stationName] = [watcher];
         LogWatchingFile(fileName, directory, stationName);
