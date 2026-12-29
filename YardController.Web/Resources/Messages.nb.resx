@@ -120,6 +120,9 @@
   <data name="ShowGrid" xml:space="preserve">
     <value>Vis rutenett</value>
   </data>
+  <data name="ShowPointNumbers" xml:space="preserve">
+    <value>Vis sporvekselnumre</value>
+  </data>
   <data name="InvertView" xml:space="preserve">
     <value>Inverter visning</value>
   </data>

@@ -180,6 +180,9 @@
   <data name="ShowGrid" xml:space="preserve">
     <value>Vis gitter</value>
   </data>
+  <data name="ShowPointNumbers" xml:space="preserve">
+    <value>Vis sporskiftenumre</value>
+  </data>
   <data name="InvertView" xml:space="preserve">
     <value>Inverter visning</value>
   </data>

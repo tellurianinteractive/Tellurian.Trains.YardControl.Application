@@ -120,6 +120,9 @@
   <data name="ShowGrid" xml:space="preserve">
     <value>Visa rutnät</value>
   </data>
+  <data name="ShowPointNumbers" xml:space="preserve">
+    <value>Visa växelnummer</value>
+  </data>
   <data name="InvertView" xml:space="preserve">
     <value>Invertera vy</value>
   </data>

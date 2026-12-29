@@ -68,7 +68,7 @@
 
     @* Without hardware there is no detector to report occupancy, so in development a click on
        a track stands in for one. *@
-    <YardView Topology="_topology" StationName="@_stationName" CellSize="40" ShowGrid="_showGrid" IsInverted="_invertView" LabelTranslator="_labelTranslator" Role="_role" AllowOccupancySimulation="Simulation.IsActive" />
+    <YardView Topology="_topology" StationName="@_stationName" CellSize="40" ShowGrid="_showGrid" ShowPointNumbers="_showPointNumbers" IsInverted="_invertView" LabelTranslator="_labelTranslator" Role="_role" AllowOccupancySimulation="Simulation.IsActive" />
 
     <footer>
         @if (Simulation.IsActive)
@@ -81,6 +81,9 @@
         }
         <label>
             <input type="checkbox" @bind="_showGrid" /> @Messages.ShowGrid
+        </label>
+        <label>
+            <input type="checkbox" @bind="_showPointNumbers" /> @Messages.ShowPointNumbers
         </label>
         <label>
             <input type="checkbox" @bind="_invertView" /> @Messages.InvertView
@@ -286,6 +289,7 @@
     private YardTopology _topology = YardTopology.Empty;
     private LabelTranslator _labelTranslator = new();
     private bool _showGrid = true;
+    private bool _showPointNumbers = true;
     private bool _invertView;
     private bool _isBusy;
     private bool _keyboardCaptured;

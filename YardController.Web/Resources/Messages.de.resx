@@ -120,6 +120,9 @@
   <data name="ShowGrid" xml:space="preserve">
     <value>Raster anzeigen</value>
   </data>
+  <data name="ShowPointNumbers" xml:space="preserve">
+    <value>Weichennummern anzeigen</value>
+  </data>
   <data name="InvertView" xml:space="preserve">
     <value>Ansicht invertieren</value>
   </data>

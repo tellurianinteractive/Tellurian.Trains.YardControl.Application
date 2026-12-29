@@ -141,6 +141,11 @@ internal static partial class Messages
     internal static string ShowGrid => ResourceManager.GetString("ShowGrid", Culture)!;
 
     /// <summary>
+    ///   Looks up a localized string similar to Show point numbers.
+    /// </summary>
+    internal static string ShowPointNumbers => ResourceManager.GetString("ShowPointNumbers", Culture)!;
+
+    /// <summary>
     ///   Looks up a localized string similar to Invert view.
     /// </summary>
     internal static string InvertView => ResourceManager.GetString("InvertView", Culture)!;

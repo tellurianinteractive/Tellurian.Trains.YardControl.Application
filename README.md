@@ -147,7 +147,7 @@ The browser-based GUI displays the full yard topology as an interactive SVG diag
 - **Signals** follow the EBICOS symbol set: a chevron is a dwarf signal, a pierced triangle is a main signal, and a main dwarf signal draws both with the dwarf part on the approach side. The symbol sits on the track line, breaks it, and points in the direction of travel.
 - **Signal colour is state, not type** — grey at stop (the normal state), green for proceed, red for the destination signal of an active route, magenta while a route is releasing. On a main dwarf signal a shunting route shows a green dwarf part against a grey main part, at the origin signal and at every signal the route passes through.
 - **Signal numbers** are yellow, placed above the symbol for a signal facing right and below it for one facing left.
-- **Points** display their current position with colour coding (straight/diverging/unknown); point labels are magenta.
+- **Points** display their current position with colour coding (straight/diverging/unknown); point numbers are magenta, placed beside the straight track, opposite the side the diverging track leaves to.
 - **Active main routes** are highlighted in green along the track path; **shunting routes** in yellow; inactive track is grey; routes being cancelled are shown in magenta (locks still held).
 - **Train numbers** appear as bare monospaced text centred above the detection stretch they stand on, padded with leading zeroes to five digits, and repeated along every stretch of the route the train is running. Each copy wears the colour of the stretch beneath it: red where the train actually stands (that stretch is occupied), otherwise the colour of the route.
 - **Labels** identify tracks, signals, and points.
@@ -169,6 +169,7 @@ The dispatcher view is at `/` (default station) or `/{station}`, and works the w
 
 The footer provides:
 - **Show Grid** checkbox to toggle coordinate grid overlay (useful for editing topology files).
+- **Show point numbers** checkbox to show or hide the point numbers. While they are hidden, points cannot be thrown by tapping the diagram.
 - **Shunter view** button to switch roles — handy for testing, or for letting the yard master run the whole station while the dispatcher steps away.
 - **Query Point States** button to request current positions from hardware (or simulate random positions in development mode).
 - **Reset All Points** button to set all unlocked points to straight position (locked points are skipped).

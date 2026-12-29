@@ -268,38 +268,33 @@
             var divergingEnd = Topology.Graph.DeduceDivergingEnd(point);
             var (divX, divY) = ToPixel(divergingEnd);
 
-            // Deduce straight arm for label positioning
             var straightEnd = Topology.Graph.DeduceStraightArm(point);
             var (strX, strY) = ToPixel(straightEnd);
 
-            // Calculate label position at bisector between straight and diverging
-            var (labelX, labelY, labelAngle) = CalculatePointLabelPosition(sx, sy, strX, strY, divX, divY);
-
             <g class="point" id="point-@point.Label">
-                @{
-                    var lx = F(labelX);
-                    var ly = F(labelY);
-                    var la = F(labelAngle);
+                @if (ShowPointNumbers)
+                {
+                    // The hit area goes with the number: with nothing to aim at, a tap on bare
+                    // track must not throw a point.
+                    var (labelX, labelY) = PointLabelCentre(point, straightEnd, divergingEnd);
+                    @((MarkupString)$"""
+                        <text
+                            x="{F(labelX)}"
+                            y="{F(labelY)}"
+                            text-anchor="middle"
+                            dominant-baseline="central"
+                            fill="{EbicosColours.Magenta}"
+                            font-size="{PointLabelFontSize}"
+                            font-family="sans-serif"
+                            font-weight="bold">
+                            {System.Web.HttpUtility.HtmlEncode(point.Label)}
+                        </text>
+                        """)
+                    <rect x="@F(labelX - PointHitWidth / 2)" y="@F(labelY - PointHitHeight / 2)"
+                          width="@PointHitWidth" height="@PointHitHeight"
+                          fill="none" pointer-events="all" class="point-hit"
+                          @onclick="() => OnPointClicked(point.Label)" />
                 }
-                @((MarkupString)$"""
-                    <text
-                        x="{lx}"
-                        y="{ly}"
-                        text-anchor="middle"
-                        dominant-baseline="central"
-                        fill="{EbicosColours.Magenta}"
-                        font-size="{PointLabelFontSize}"
-                        font-family="sans-serif"
-                        font-weight="bold"
-                        transform="rotate({la} {lx} {ly})">
-                        {System.Web.HttpUtility.HtmlEncode(point.Label)}
-                    </text>
-                    """)
-                <rect x="@F(labelX - PointHitWidth / 2)" y="@F(labelY - PointHitHeight / 2)"
-                      width="@PointHitWidth" height="@PointHitHeight"
-                      transform="rotate(@la @lx @ly)"
-                      fill="none" pointer-events="all" class="point-hit"
-                      @onclick="() => OnPointClicked(point.Label)" />
                 @{
                     var position = PositionOf(point);
                 }
@@ -501,6 +496,10 @@
 
     [Parameter]
     public bool ShowGrid { get; set; } = true;
+
+    /// <summary>Whether the points carry their numbers, and with them the area a tap throws them by.</summary>
+    [Parameter]
+    public bool ShowPointNumbers { get; set; } = true;
 
     [Parameter]
     public bool IsInverted { get; set; }
@@ -1341,10 +1340,12 @@
     // sitting on the stretch rather than as a thickening of it.
     private double HoldMarkerRadius => TrackThickness * 0.9;
     private int GapWidth => 4; // How wide the break in the track line is
-    private int PointLabelOffset => 18 + TrackThickness * 2;
 
-    // A finger needs more than the label glyphs to aim at, but not so much that the hit areas of
-    // two points at the same throat overlap.
+    // How tall a digit stands in proportion to its font size.
+    private const double DigitHeight = 0.72;
+
+    // A finger needs more than the label glyphs to aim at, but not so much that the hit area
+    // of one point reaches the number of another.
     private const int PointHitWidth = 32;
     private const int PointHitHeight = 24;
     private const int PendingClearMilliseconds = 5000;
@@ -1425,46 +1426,17 @@
             ? ((Topology.MaxColumn - coord.Column) * CellSize, (Topology.MaxRow - coord.Row + 1) * CellSize)
             : (coord.Column * CellSize, coord.Row * CellSize);
 
-    private (double x, double y, double angle) CalculatePointLabelPosition(int sx, int sy, int strX, int strY, int divX, int divY)
-    {
-        var strDx = strX - sx;
-        var strDy = strY - sy;
-        var strLen = Math.Sqrt(strDx * strDx + strDy * strDy);
-
-        var divDx = divX - sx;
-        var divDy = divY - sy;
-        var divLen = Math.Sqrt(divDx * divDx + divDy * divDy);
-
-        if (strLen == 0 || divLen == 0)
-            return (sx, sy, 0);
-
-        var strUx = strDx / strLen;
-        var strUy = strDy / strLen;
-        var divUx = divDx / divLen;
-        var divUy = divDy / divLen;
-
-        var bisectX = strUx + divUx;
-        var bisectY = strUy + divUy;
-        var bisectLen = Math.Sqrt(bisectX * bisectX + bisectY * bisectY);
-
-        if (bisectLen == 0)
-            return (sx, sy, 0);
-
-        var normBisectX = bisectX / bisectLen;
-        var normBisectY = bisectY / bisectLen;
-
-        var labelX = sx + normBisectX * PointLabelOffset;
-        var labelY = sy + normBisectY * PointLabelOffset;
-
-        var angle = Math.Atan2(normBisectY, normBisectX) * 180 / Math.PI;
-
-        if (angle > 90)
-            angle -= 180;
-        else if (angle < -90)
-            angle += 180;
-
-        return (labelX, labelY, angle);
-    }
+    /// <summary>
+    /// The centre of a point's number. The geometry is <see cref="PointLabelPlacement"/>'s; this
+    /// only finds the tracks around the point as they are drawn.
+    /// </summary>
+    private (double X, double Y) PointLabelCentre(PointDefinition point, GridCoordinate straightEnd, GridCoordinate divergingEnd) =>
+        PointLabelPlacement.Centre(
+            ToPixel(point.SwitchPoint), ToPixel(straightEnd), ToPixel(divergingEnd),
+            Topology.Graph.GetLinksAt(point.SwitchPoint)
+                .Select(link => ToPixel(OtherEnd(link, point.SwitchPoint)))
+                .Select(end => ((double)end.x, (double)end.y)),
+            EstimatedTextWidth(point.Label, PointLabelFontSize), PointLabelFontSize * DigitHeight, TrackThickness);
 
     private (double x, double y) ToPixelCentered(GridCoordinate coord, bool toRight)
     {
