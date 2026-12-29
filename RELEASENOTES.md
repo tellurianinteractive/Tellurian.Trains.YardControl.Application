@@ -1,5 +1,26 @@
 ﻿# Release Notes
 
+## Release 2.2.0
+Released 2026-12-29
+
+### New features
+
+- **Separate feedback addresses for points** — a motor address in `[Points]` can be paired with the address that reports where the point stands, e.g. `@801;901`. Commands and locks still go to the motor address, but the position shown follows the feedback address only, and is unknown until it first reports. See *Position Feedback* in the README.
+- **Point numbers can be hidden** — a *Show point numbers* checkbox in the footer shows or hides them. While they are hidden, points cannot be thrown by tapping the diagram.
+
+### Changes
+
+- **Point numbers are placed beside the straight track**, opposite the side the diverging track leaves to, as in EBICOS. They no longer overlap at crossed crossovers or touch the tracks.
+- **Detection stretches that turn at a plain crossing are no longer deduced**, since no train can run that way. A station file written by an earlier version may still list some; they can be deleted.
+- The README now describes the track detection commands (`T3+`, `T3-`, `T-`) and which addresses may not clash.
+
+### Fixes
+
+- **Position of a point address used only for diverging** — it was read with the opposite sign. It now follows the same rule as other addresses: positive means *closed* is straight.
+- **Position of points with only lettered addresses** — such a point (e.g. `1a` and `1b`) had no position as a whole, so a plain crossing depending on it always counted as blocked. It now has one whenever its halves agree.
+- **Occupied track at plain crossings** — a vehicle left on a crossing stays visible when neither way through it is laid, and track that a point is turned away from is no longer drawn occupied when the point's arm spans several grid cells.
+- **Holding a detection stretch by hand** — `T3+` was confirmed as point 3 being set, and in simulation it moved point 3.
+
 ## Release 2.1.5
 Released 2026-12-15
 
