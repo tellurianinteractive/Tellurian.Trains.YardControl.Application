@@ -375,3 +375,6 @@ FodyWeavers.xsd
 
 # Vendor driver download, too large for GitHub
 /Steam Deck Keys/*.zip
+
+# macOS Finder
+.DS_Store
