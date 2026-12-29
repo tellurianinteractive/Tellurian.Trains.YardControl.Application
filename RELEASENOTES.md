@@ -1,5 +1,23 @@
 ﻿# Release Notes
 
+## Release 2.3.0
+Released 2026-12-29
+
+### New features
+
+- **Station Öxnered** is included, and listed in `appsettings.json`.
+- **Routes without points** — a route that runs over no points can now be set. It was always refused before. It is held back only while another route uses the same track.
+- **Derived routes find the signals they pass** — a route given only by its two ends, e.g. `21-31`, now also sets the signals along the way to go. Those stayed at stop before. For a route with its points spelled out, name the signals in a composite route as before.
+- **Clear a route by its start signal** — `[signal]/` and `[signal]ESC` now also take the signal the route starts at, on the keypad and the button panel alike. A route that ends at the signal is taken first.
+- **Platforms can follow a bend** — a platform in `[Platforms]` can name more than two coordinates, e.g. `7.38,6.39,6.42:u`, one for each bend in the track. It is drawn as one continuous band. A platform may also slant, or end partway along a slanting track, without a warning in the log.
+
+### Fixes
+
+- **Messages for coupled points** — setting a point that moves another one with it now confirms the point you set, not the coupled one.
+- **Station files on macOS and Linux** — the paths in `appsettings.json` now use forward slashes, which work on every system. With backslashes, the stations came up empty there.
+- **Reloading station files with Å, Ä or Ö in the name** — changes to such a file could go unnoticed on macOS.
+- **Points on a vertical track** — the gap that shows which way the point is closed is now drawn as at other points, turned a quarter.
+
 ## Release 2.2.0
 Released 2026-12-29
 
@@ -7,8 +25,6 @@ Released 2026-12-29
 
 - **Separate feedback addresses for points** — a motor address in `[Points]` can be paired with the address that reports where the point stands, e.g. `@801;901`. Commands and locks still go to the motor address, but the position shown follows the feedback address only, and is unknown until it first reports. See *Position Feedback* in the README.
 - **Point numbers can be hidden** — a *Show point numbers* checkbox in the footer shows or hides them. While they are hidden, points cannot be thrown by tapping the diagram.
-
-- **Platforms can follow a bend** — a platform in `[Platforms]` can name more than two coordinates, e.g. `7.38,6.39,6.42:u`, one for each bend in the track. It is drawn as one continuous band, instead of separate pieces that did not meet at the bend.
 
 ### Changes
 
