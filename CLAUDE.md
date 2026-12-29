@@ -160,6 +160,7 @@ row.col-(row.col-row.col)                ' parenthesised run = outside the contr
 [Points]
 row.col(label>)-row.col  @address        ' forward point with hardware address
 row.col(<label)-row.col  @address        ' backward point
+row.col(label>)-row.col  @motor;feedback ' position reported on a separate address, paired per motor
 row.col(label>)-row.col+  @address       ' + suffix = explicit end is straight (default: diverging)
 row.col(<1a)-row.col(1b>)  @840a,843b   ' paired crossover
 row.col(<9a)-row.col(9b>)  @(830a,-836b)+(830a,-836b,835)-  ' grouped addresses
@@ -379,6 +380,19 @@ track width but as an outline: grey at full width, then a hollow in the backgrou
 width, which leaves an outline a quarter of the width thick on each side. All outer lines are drawn
 before any hollow so a hollow never cuts a neighbouring link's outline.
 
+### Point Feedback Addresses
+
+`motor;feedback` in a point's address list pairs one motor address with the address that reports
+where the point stands (`Point.FeedbackAddresses`, keyed by the absolute motor address). Commands,
+locks and slaves use the motor address only. `Point.PositionSources` (extension in
+`PointExtensions`) decides what `AccessoryPointPositionService` listens to: per half of the point,
+the feedback addresses if there are any, otherwise the motor addresses. The motor address is dropped
+rather than merged because the Z21 adapter echoes a command as a notification the moment it is sent.
+Every address, motor or feedback, has one sign convention (positive: closed is straight), also in the
+`)-` group, and the feedback sign is independent of the motor's. The position of a whole point with
+lettered addresses is derived from its halves: where they agree, else `Undefined`. `LoggingPointPositionService` ignores the pairing, since no detector exists in simulation.
+Only `AccessoryNotification` counts as feedback, never `OccupancyNotification`.
+
 ### Plain Crossings
 
 A plain crossing (*korsning*) is where two tracks cross with nothing on them that moves. It is
@@ -464,13 +478,20 @@ the hardware reports as occupied. It has no direction, so `From`/`To` are only o
 give it one spelling. Declared in `[OccupancySections]` as `number:from,to  @address`. A `!` after
 the number (`3!:3.0,3.2 @903`) marks a stretch an operator frees by hand — see **Held Occupancy** below.
 
+The number is the only identity (positive integer, unique per station); train numbers are stored on it
+too, so a stretch without an address still matters. Its address is a *detector* address, arriving as
+`OccupancyNotification`, and lives in a different space from the *accessory* addresses of points,
+point feedback, locks, signals, routes and turntable tracks, which arrive as `AccessoryNotification`:
+the same number in both does not clash. Occupancy is display only; no command is refused because of it.
+
 `OccupancySectionExtensions` (extension block on `YardTopology`) holds the whole geometry:
 - `OccupancySectionBoundaries` — every signal coordinate plus every coordinate at column 0 or `MaxColumn`. Signals sharing a coordinate (22/71 at Munkeröd's `2.2`) count once, because the set holds coordinates.
-- `DeriveOccupancySections()` — one section per pair of boundaries reachable from each other without passing a third. Sections overlap where the track branches; a train on a throat is on all of them. Munkeröd derives 171, Steinsnes 17. The derived set is a snapshot of the signals as they stood: a signal added or moved afterwards leaves the declared list describing the yard as it used to be, and nothing rewrites it, so `ValidateOccupancySections` warns about a signal no declared stretch ends at — which is a signal no route can name a destination for and no train number can move to.
+- `DeriveOccupancySections()` — one section per pair of boundaries reachable from each other without passing a third. Sections overlap where the track branches; a train on a throat is on all of them. A pair joined only by turning from one way to the other at a plain crossing is left out (`TurnsAtCrossing()`), since no train can run that way. Munkeröd derives 148, Steinsnes 17; Munkeröd's file still declares the 171 derived before that rule, 23 of them turning at 5.8. The derived set is a snapshot of the signals as they stood: a signal added or moved afterwards leaves the declared list describing the yard as it used to be, and nothing rewrites it, so `ValidateOccupancySections` warns about a signal no declared stretch ends at — which is a signal no route can name a destination for and no train number can move to.
 - `MapOccupancySectionTracks()` — returns an `OccupancySectionTrack` (links + `IsExclusive`) per section. The file records only the two ends, so the run between them is recovered by Euclidean-weighted Dijkstra (as `FindRoutePath`) that stops at other boundaries, falling back to the unrestricted shortest path for a hand-written section spanning several signals. Euclidean weighting is what makes a straight run beat an equal-link detour over points. `IsExclusive` is true when no other section covers any of the section's links — true of the tracks trains stand on, false through the throats. `Links` run in order from one end of the section to the other.
 
-- `ArmsTurnedAway(positionOf)` — the link by which every point of known position leaves towards the arm it is *not* set to. A slip's arm runs the length of a diagonal, so where the two ends are not neighbours (Munkeröd's 8a, 4.7 to 7.10) the link taken is the first step towards it. A point of unknown position is turned away from nothing: not knowing where a point stands must never hide a train.
+- `ArmsTurnedAway(positionOf)` — the link by which every point of known position leaves towards the arm it is *not* set to. A slip's arm runs the length of a diagonal, so where the two ends are not neighbours (Munkeröd's 8a, 4.7 to 7.10) the link taken is the first step towards it, however many cells it spans. A point of unknown position is turned away from nothing: not knowing where a point stands must never hide a train.
 - `ConnectedPart(armsTurnedAway)` (extension on `OccupancySectionTrack`) — the part of a section its points still connect to one of its ends: the whole of it where the points set it end to end, otherwise the run before the first arm turned away plus the run after the last. What falls out is track no movement could have reached.
+- `OccupiedPart(armsTurnedAway, crossingsWithNoWayLaid)` — what `YardView` draws for an occupied section: `ConnectedPart` plus the section's links at every plain crossing no way is laid over (`CrossingsWithNoWayLaid(positionOf)`). With both points straight the arms on all four sides are turned away, and a vehicle left on the crossing would otherwise vanish from the diagram. Where a way *is* laid, only that way is drawn, because both ways normally share one detector.
 - `StraightRuns` (extension on `OccupancySectionTrack`) — the path along the section, cut wherever it changes direction, so a track with a throat at either end comes back as three runs rather than as half a dozen links. The links come in path order but each is spelled left to right, so the path is walked coordinate by coordinate rather than read off their ends: Munkeröd's 7.10–1.12 leaves the slip westwards before climbing east, and read off the ends it would fall into four runs instead of two.
 - `LabelRun` (extension on `OccupancySectionTrack`) — the run a label belonging to the section is set along: the longest level one where the section has any, otherwise the longest slope, ties settled by whichever lies nearest the middle. Text set across a slope reads as belonging to neither of the tracks it slants between, and Munkeröd is what says a level run is nearly always there to be had — 170 of its 171 stretches have one, the shortest a whole cell, which carries a five-digit train number with room to spare. Only 7.10–1.12 never runs level, so it is the one number written at 45°.
 
@@ -518,7 +539,7 @@ train number names one stretch exactly, so there is nothing for the points to re
 alongside the detector rather than written into `IOccupancySectionService`, so a train number
 leaving a stretch cannot erase a detector reading and vice versa.
 
-`RecomputeOccupiedLinks()` decides *which* links of an occupied section turn red, and asks the
+`RecomputeOccupiedLinks()` (through `OccupiedPart`) decides *which* links of an occupied section turn red, and asks the
 **points**, not the routes. Sections overlap at the points, where a detector cannot say which way
 through them the movement went — but the points can, whether or not a route is set over them, which
 is why this needs no setting to turn on or off. So an occupied section is drawn on

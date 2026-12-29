@@ -283,6 +283,25 @@ point command and any route that would use one of them, and so is a point couple
 slave cascade, since it cannot move independently. `A[area]+` is the dispatcher's command alone —
 a shunter can only ask for an area, and hand it back with `A[area]-`.
 
+#### Track Detection Commands
+
+A detector only notices rolling stock that draws current, so wagons left behind when the locomotive
+drives away can make an occupied track look free. A stretch can therefore be held occupied until
+someone has looked and frees it.
+
+| Command | Description |
+|---------|-------------|
+| `T[number]+` | Hold the detection stretch occupied by hand (e.g., `T3+`) |
+| `T[number]-` | Free a held stretch (e.g., `T3-`) |
+| `T-` | Free every held stretch of the station |
+
+A stretch marked with `!` in the station file is held automatically when its detector reports it
+free. `T[number]+` holds any stretch that has a detector address, marked or not. A held stretch is
+drawn red with a magenta dot, and clicking it also frees it. Freeing a stretch only ends the hold: it
+stays red while its detector still reports it occupied. A new occupied report also ends the hold; when
+the stretch is then reported free, one marked with `!` is held again and any other goes free. Holds are lost when the application is
+restarted. These commands are the dispatcher's alone.
+
 #### Other
 
 | Command | Description |
@@ -445,6 +464,7 @@ LockReleaseDelay:30
 [Points]
 2.3(1a>)-2.4  @840a,843b                ' forward point with LocoNet address
 2.5(<2)-2.6  @842                        ' backward point
+3.7(4>)-4.8  @801;901                    ' motor on 801, position reported on 901
 4.7(8a>)-7.10(<8b)  @-809a,812b   &+:10+   ' single-slip half: setting 8 to + also forces 10 to +
 7.10(10a>)-9.12(<10b)  @-813a,822b   &-:8- ' the other half: setting 10 to - also forces 8 to -
 
@@ -484,11 +504,23 @@ Comments start with a single quote (`'`). Section names are case-insensitive.
 
 **Route auto-derivation:** When a route line contains only signal numbers (e.g., `21-31` without a colon), the application uses the topology graph to find the shortest path between the signals and automatically determines which points need to be set to straight or diverging. You can also specify only flank protection points (prefixed with `x`) and let the on-route points be auto-derived.
 
+**Point feedback addresses:** A point normally reports its position on the same address as its motor. Where a separate address reports it, write that address after the motor address with a semicolon: `@801;901`. The two are paired one by one, so each half of a paired point, and each address in a group, can have its own: `@840a;940,843b;-943` or `@(830a;930,-836b)+(830a;930,-836b,835)-`. See [Position Feedback](#position-feedback) for what it changes.
+
 **Slave clauses (point coupling):** Single-slip switches (and similar arrangements where two configured points are mechanically coupled) can declare that setting one position automatically sets another point. Append one or more whitespace-separated `&<masterPos>:<slave><slavePos>[,<slave><slavePos>...]` clauses after the address spec. For example, `&-:8-` on point `10` means *"when 10 is set to diverging, also set 8 to diverging"*. The cascade applies both to direct keypad commands and to routes that include the master point. If a route or a keypad command would force a single point to two different positions (its own master plus a contradictory slave), it is rejected at load or input time.
 
 **Signal types:** `u`=OutboundMain, `i`=InboundMain, `h`=MainDwarf, `d`=ShuntingDwarf, `x`=Hidden, `s`=BufferStop, `f`=Fictitious, `g`=FictitiousShunting. The colon before the type marker may be left out, so `2.1:<47s` and `2.1:<47:s` are the same signal.
 
 **Track detection stretches:** A stretch that is an isolated piece of track the hardware can report as occupied. It is declared as `number:from,to  @address`, where the two coordinates are its ends and the address is the detector's feedback address. A stretch has no direction — it detects a movement coming from either end — and the address may be left out while it is not wired to anything. When a station file has no `[OccupancySections]` section at all, the application deduces a first set from the topology and writes it back to the file, so the stretches only need their addresses filled in. The ends it uses are the signal coordinates and the coordinates where track leaves the layout; two signals standing back to back on one coordinate count as one end. Stretches overlap where the track branches, because a train on a throat is on every stretch that runs over it. A file that already declares the section — even an empty one — is left alone.
+
+**Stretch numbers and addresses:**
+
+- The number is the stretch's only identity: a whole number from 1 upwards, without letters or names, unique within the station. Gaps are allowed and the order does not matter. A number used twice gives a warning in the log and must be corrected, since the two stretches are then mixed up.
+- The number is what `T[number]+` and `T[number]-` refer to. A `!` after it (`3!:3.0,3.2  @903`) marks a stretch that stays occupied until it is freed by hand; the mark is not part of the number, and it needs an address.
+- The address is the detector's number, 1 to 65535. For a Z21 CAN detector it is *module address × 8 + port*. See [Addresses that may not clash](#addresses-that-may-not-clash).
+- Stretches may share an address, and are then reported occupied together. The log warns about it, but over points and crossings it is intended.
+- Keep the stretches that end at signals even when they have no address. Train numbers need them: a train number is given for a signal, and is kept on the stretch leading up to that signal, with or without a detector.
+
+**Stretches over a plain crossing:** Where the crossing is one isolated piece of rail, declare a stretch along each way through it and give both the same address. While one way is laid, an occupied crossing is shown red along that way. While neither is, it is shown red on both, so a vehicle left standing on it stays visible. If the ways have separate detectors with an address each, a vehicle on one way is not shown while the other way is laid. Stretches that would turn from one way to the other are not deduced; a file written by an earlier version may still list some, and they can be deleted.
 
 **Buffer stops:** A buffer stop is declared like a signal but stands for the physical end of a dead-end track, so it can only be placed at a track end that is not at the edge of the layout, where the track leaves the station instead of ending. Its direction must be the direction of the track leading up to it, since the symbol is drawn facing that way, and it turns with that track so it stays square to the rails on a diagonal as well as on the level. It can only be the *destination* of a movement, never its start, and a route ending at one is always a shunting route.
 
@@ -515,6 +547,10 @@ Track detection stretches declared in the station file's `[OccupancySections]` s
 Because stretches overlap at the points, a detector there cannot say which way through them the movement went, and showing every overlapping stretch would light the whole throat. The points can say, though: a point standing straight is turned away from its diverging arm, and that is what tells one stretch through a throat from the others sharing its rails. So an occupied stretch is drawn where its points still connect it — whole where they are set for it end to end, and otherwise only the part a movement could still have reached, the arm they are turned away from and whatever it cuts off dropping out. This holds whether or not a route is set over the track, and needs nothing switched on to work. A point whose position is not known is turned away from nothing, because not knowing where a point stands must never hide a train.
 
 In development there is no detector to report anything, so clicking a stretch in the diagram reports it occupied or free instead. Since stretches overlap, the click reports the shortest stretch covering the track under the pointer that the points still connect end to end — the same stretch the diagram then draws.
+
+A stretch holding a train number is also drawn red, whether or not a detector reports it. The application moves train numbers by the commands given and the routes set, not by the detectors.
+
+Occupancy is shown only. It does not stop a point from being thrown or a route from being set over an occupied stretch.
 
 Automatically resetting a train route when the train reaches the final signal is still to come.
 
@@ -546,6 +582,19 @@ UDP port 21106 (or whichever port is configured as `FeedbackPort`) must be allow
 If you run multiple yards from separate Z21 units, each instance of the application subscribes independently to its own Z21.
 
 ## Accessory and feedback communication
+
+### Addresses That May Not Clash
+
+There are two separate kinds of address, and the same number may be used once in each:
+
+| Kind | LocoNet messages | Used by |
+|------|------------------|---------|
+| Switch (accessory) | `OPC_SW_REQ`, `OPC_SW_REP` | Point motors, point feedback, point locks (*address + offset*), signals and their feedback, train routes, turntable tracks (*track + offset*) |
+| Detector (sensor) | `OPC_INPUT_REP` | Track detection stretches |
+
+So point 905 and detector 905 do not clash, but a point feedback address 905 and a signal on 905 do. Addresses of the same kind must differ between everything that uses them, in all stations on the same LocoNet or Z21. The exceptions are deliberate sharing: points that are to move together, and stretches reported by the same detector.
+
+Some modules can be set to send their inputs as switch messages. Set track detectors to send sensor messages: a detector sending switch messages uses a switch address, and is not read as occupancy.
 
 ### Setting Points
 
@@ -580,4 +629,16 @@ The application listens for accessory state notifications from the command stati
 
 Point changes made from other sources — the Z21 App, WLANMaus, handsets on the LocoNet bus, or other throttles — are reflected in the yard display in real time.
 
-For paired points with sub-point suffixes (e.g., `1a`, `1b`), each sub-point tracks its position independently from the same or different hardware addresses.
+**Separate feedback address:** A motor address only tells what was commanded. When it is paired with a feedback address (`motor;feedback` in `[Points]`):
+
+- Commands and locks still go to the motor address. Nothing is sent to the feedback address.
+- The position shown, and used where the application asks how a point stands, changes only when the feedback address reports. Notifications on the motor address are ignored for that point. Until the first report the position is unknown.
+- The feedback address has its own sign, independent of the motor's: `901` means *closed* is straight, `-901` means *closed* is diverging.
+- If a point, or one half of a paired point, has several motors and only some have a feedback address, only the feedback addresses are listened to.
+- The feedback must arrive as an accessory (switch) report, such as LocoNet `OPC_SW_REP` in its *output status* form (closed/thrown). Sensor input messages (`OPC_INPUT_REP`, or `OPC_SW_REP` in its *input* form) are not read as point positions.
+
+In simulation there is no detector, so a point takes its position from the command as before.
+
+For paired points with sub-point suffixes (e.g., `1a`, `1b`), each sub-point tracks its position independently from the same or different hardware addresses. The point as a whole has a known position only while its sub-points agree; it is unknown while they differ or one of them has not reported.
+
+An address follows the same sign rule wherever it is listed, also when only the diverging group has it: a positive address reports *closed* as straight and *thrown* as diverging.
