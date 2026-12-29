@@ -1581,12 +1581,14 @@
     /// where a detector cannot say which way through them the movement went — but the points
     /// themselves can, and they answer whether or not a route is set over them. So an occupied
     /// stretch is drawn where its points still connect it: one they are set for is drawn whole,
-    /// one they are turned against keeps only what a movement could still have reached.
+    /// one they are turned against keeps only what a movement could still have reached. A plain
+    /// crossing no way is laid over is shown all the same, or a vehicle left on it would vanish.
     /// </summary>
     private void RecomputeOccupiedLinks()
     {
         var trainNumbers = TrainNumberService.GetTrainNumbers(StationName);
         var armsTurnedAway = Topology.ArmsTurnedAway(PositionOf);
+        var crossingsWithNoWayLaid = Topology.CrossingsWithNoWayLaid(PositionOf);
         var occupied = new HashSet<TrackLink>();
 
         foreach (var (sectionNumber, track) in _occupancySectionTracks)
@@ -1601,7 +1603,7 @@
                 continue;
             }
             if (!OccupancyService.IsOccupied(StationName, sectionNumber)) continue;
-            occupied.UnionWith(track.ConnectedPart(armsTurnedAway));
+            occupied.UnionWith(track.OccupiedPart(armsTurnedAway, crossingsWithNoWayLaid));
         }
 
         _occupiedLinks = occupied;

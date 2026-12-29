@@ -220,10 +220,9 @@ public class OccupancySectionTests
     public void StraightRuns_StretchDoublingBack_IsWalkedFromItsOwnEnd()
     {
         var topology = MunkerodTopology;
-        var sections = topology.DeriveOccupancySections();
-        var tracks = topology.MapOccupancySectionTracks(sections);
+        var tracks = topology.MapOccupancySectionTracks([SlantingThroughout]);
 
-        var runs = tracks[Between(sections, "7.10", "1.12").Number].StraightRuns;
+        var runs = tracks[SlantingThroughout.Number].StraightRuns;
 
         // This stretch leaves the slip at 7.10 westwards and only then climbs east to 1.12, so
         // its links are not all spelled the way the path walks them. Walked from the end the
@@ -261,10 +260,24 @@ public class OccupancySectionTests
             .Select(section => $"{section.From}-{section.To}")
             .ToArray();
 
-        // Munkeröd is the yard this rule was measured against: of its 171 stretches, exactly one
-        // never runs level, so it is the only one whose train number is set at 45°.
-        CollectionAssert.AreEqual(new[] { "7.10-1.12" }, slanting);
+        Assert.IsEmpty(slanting, "every derived stretch at Munkeröd has a level run");
     }
+
+    [TestMethod]
+    public void LabelRun_StretchWithoutALevelRun_IsItsLongestSlope()
+    {
+        var tracks = MunkerodTopology.MapOccupancySectionTracks([SlantingThroughout]);
+
+        var run = tracks[SlantingThroughout.Number].LabelRun;
+
+        Assert.AreEqual("5.8-1.12", $"{run!.Value.From}-{run.Value.To}");
+    }
+
+    /// <summary>
+    /// A stretch still declared in Munkeröd's file but no longer derived, because it turns at the
+    /// crossing at 5.8. It has no level run at all.
+    /// </summary>
+    private static OccupancySection SlantingThroughout => new(1, new GridCoordinate(7, 10), new GridCoordinate(1, 12));
 
     [TestMethod]
     public void LabelRun_Munkerod_IsNeverShorterThanOneCell()
@@ -557,8 +570,8 @@ public class OccupancySectionTests
         // says, a movement cannot be on track the points lead away from.
         var drawn = tracks.Values.SelectMany(track => track.ConnectedPart(turnedAway)).ToHashSet();
 
-        Assert.AreEqual(30, turnedAway.Count,
-            "Munkeröd's 46 point halves leave 30 arms, the halves of a crossover sharing the diagonal between them");
+        Assert.AreEqual(32, turnedAway.Count,
+            "Munkeröd's 46 point halves leave 32 arms, the halves of a crossover sharing the diagonal between them");
         Assert.IsFalse(drawn.Overlaps(turnedAway));
     }
 

@@ -216,6 +216,46 @@ public class CrossingTests
             Assert.Contains(link, arms, $"{link} belongs to no declared way through the crossing");
     }
 
+    [TestMethod]
+    [DataRow(8, "4.7-5.8 5.8-6.9 6.9-7.10", "")]
+    [DataRow(29, "", "5.8-4.9 7.6-5.8")]
+    [DataRow(0, "4.7-5.8 5.8-6.9", "5.8-4.9 7.6-5.8")]
+    public void OccupiedMunkerödCrossingIsShownOnTheWayLaidOrOnBothWhenNoneIs(int diverging, string wayOf8, string wayOf29)
+    {
+        var topology = new UnifiedStationParser().Parse(File.ReadAllText(MunkerödPath)).Topology;
+        var tracks = topology.MapOccupancySectionTracks([
+            new OccupancySection(1, new GridCoordinate(4, 7), new GridCoordinate(7, 10), 905),
+            new OccupancySection(2, new GridCoordinate(7, 6), new GridCoordinate(4, 9), 905)]);
+        PointPosition PositionOf(PointDefinition point) =>
+            point.Label.TrimEnd('a', 'b') == $"{diverging}" ? PointPosition.Diverging : PointPosition.Straight;
+
+        var turnedAway = topology.ArmsTurnedAway(PositionOf);
+        var noWayLaid = topology.CrossingsWithNoWayLaid(PositionOf);
+
+        Assert.AreEqual(wayOf8, Shown(1));
+        Assert.AreEqual(wayOf29, Shown(2));
+
+        string Shown(int section) =>
+            string.Join(' ', tracks[section].OccupiedPart(turnedAway, noWayLaid).Select(link => $"{link}").Order(StringComparer.Ordinal));
+    }
+
+    [TestMethod]
+    public void NoDerivedStretchTurnsAtTheMunkerödCrossing()
+    {
+        var topology = new UnifiedStationParser().Parse(File.ReadAllText(MunkerödPath)).Topology;
+        var crossing = topology.Crossings.Single();
+        var sections = topology.DeriveOccupancySections();
+        var ways = crossing.Ways.Select(way => topology.ArmsOf(crossing, way)).ToList();
+
+        Assert.HasCount(148, sections, "171 stretches less the 23 that turned at the crossing");
+        foreach (var track in topology.MapOccupancySectionTracks(sections).Values)
+        {
+            var atCrossing = track.Links.Where(link => ways.Any(arms => arms.Contains(link))).ToList();
+            Assert.IsTrue(atCrossing.Count == 0 || ways.Any(arms => atCrossing.All(arms.Contains)),
+                $"{string.Join(' ', track.Links)} turns at the crossing");
+        }
+    }
+
     /// <summary>
     /// Every route over the crossing holds the other diagonal's point straight, whether it was
     /// written into the route by hand or added by the crossing.

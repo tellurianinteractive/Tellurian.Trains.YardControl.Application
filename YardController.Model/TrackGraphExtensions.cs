@@ -33,12 +33,22 @@ public static class TrackGraphExtensions
     /// <summary>
     /// The link by which one coordinate reaches out towards another that need not be its
     /// neighbour. A crossover's arm runs the length of a diagonal, so the far end of it is named
-    /// by a coordinate several cells away; the link taken is then the first step towards it.
-    /// Returns null where neither the direct link nor that first step exists.
+    /// by a coordinate several cells away; the link taken is then the first step towards it, however
+    /// many cells that step spans. Returns null where neither the direct link nor a first step exists.
     /// </summary>
     internal static TrackLink? ArmLink(this TrackGraph graph, GridCoordinate from, GridCoordinate towards)
     {
         if (graph.GetLink(from, towards) is { } direct) return direct;
+
+        var (rows, columns) = (towards.Row - from.Row, towards.Column - from.Column);
+        var alongTheArm = graph.GetLinksAt(from)
+            .Select(link => (Link: link, End: link.FromNode.Coordinate == from ? link.ToNode.Coordinate : link.FromNode.Coordinate))
+            .Where(step => (step.End.Row - from.Row) * columns == (step.End.Column - from.Column) * rows
+                && (step.End.Row - from.Row) * rows + (step.End.Column - from.Column) * columns > 0)
+            .OrderBy(step => Math.Abs(step.End.Column - from.Column) + Math.Abs(step.End.Row - from.Row))
+            .Select(step => step.Link)
+            .FirstOrDefault();
+        if (alongTheArm is not null) return alongTheArm;
 
         var firstStep = new GridCoordinate(
             from.Row + Math.Sign(towards.Row - from.Row),

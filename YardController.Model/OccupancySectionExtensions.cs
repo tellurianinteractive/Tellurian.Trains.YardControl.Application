@@ -43,7 +43,8 @@ public static class OccupancySectionExtensions
         /// coordinates that can be reached from each other without passing a third one.
         /// Where the track branches, the same stretch of rail belongs to several sections —
         /// a train standing on the throat is on all of them — so overlapping sections are
-        /// expected rather than a fault. The sections carry no address; that is for the person
+        /// expected rather than a fault. A pair joined only by turning from one way to the other
+        /// at a plain crossing gets no section, since no train can run that way. The sections carry no address; that is for the person
         /// who knows what the detectors are wired to.
         /// </summary>
         public IReadOnlyList<OccupancySection> DeriveOccupancySections()
@@ -59,6 +60,7 @@ public static class OccupancySectionExtensions
             }
 
             return [.. pairs
+                .Where(pair => !topology.TurnsAtCrossing(FindShortestPath(graph, pair.From, pair.To, boundaries)))
                 .OrderBy(pair => pair.From)
                 .ThenBy(pair => pair.To)
                 .Select((pair, index) => new OccupancySection(index + 1, pair.From, pair.To))];
@@ -151,6 +153,19 @@ public static class OccupancySectionExtensions
         }
 
         /// <summary>
+        /// The part of an occupied stretch to show: the part the points still connect, and with it
+        /// the stretch's track at every crossing no way is laid over. There the points lead away on
+        /// all sides, so leaving that track out would hide whatever is standing on the crossing.
+        /// </summary>
+        public IReadOnlyList<TrackLink> OccupiedPart(
+            IReadOnlySet<TrackLink> armsTurnedAway,
+            IReadOnlySet<GridCoordinate> crossingsWithNoWayLaid)
+        {
+            var connected = track.ConnectedPart(armsTurnedAway).ToHashSet();
+            return [.. track.Links.Where(link => connected.Contains(link) || crossingsWithNoWayLaid.Any(link.Touches))];
+        }
+
+        /// <summary>
         /// The straight runs the stretch is made of: the path along it, cut wherever it changes
         /// direction, so a track with a throat at either end comes back as three runs rather than
         /// as half a dozen links. The links are in path order but each is spelled left to right,
@@ -218,12 +233,9 @@ public static class OccupancySectionExtensions
     /// not touch. A stretch of one link begins at that link's own left-hand end.
     /// </summary>
     private static GridCoordinate PathStart(IReadOnlyList<TrackLink> links) =>
-        links.Count == 1 || Touches(links[1], links[0].ToNode.Coordinate)
+        links.Count == 1 || links[1].Touches(links[0].ToNode.Coordinate)
             ? links[0].FromNode.Coordinate
             : links[0].ToNode.Coordinate;
-
-    private static bool Touches(TrackLink link, GridCoordinate coordinate) =>
-        link.FromNode.Coordinate == coordinate || link.ToNode.Coordinate == coordinate;
 
     /// <summary>
     /// Whether a step from <paramref name="from"/> to <paramref name="to"/> carries a run on: it
