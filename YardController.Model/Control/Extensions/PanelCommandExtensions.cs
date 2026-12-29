@@ -60,10 +60,8 @@ public static class PanelCommandExtensions
             PanelCommand.TrainRouteSet or PanelCommand.ShuntingRouteSet
                 => [PanelParameter.Signal, PanelParameter.Signal],
 
-            // Tearing one down needs only where it ends. A route is identified by its destination
-            // — the keypad's {signal}/ form has always been enough, and the pipeline builds
-            // TrainRouteCommand(0, toSignal, …) either way, so a from-signal entered here would be
-            // a number the operator typed for nothing.
+            // Tearing one down needs only one end of it. The pipeline finds the standing route by
+            // its final signal or by its start signal, so a second number would be typed for nothing.
             PanelCommand.TrainRouteCancel or PanelCommand.ShuntingRouteRelease
                 => [PanelParameter.Signal],
 
@@ -80,8 +78,8 @@ public static class PanelCommandExtensions
 
         /// <summary>
         /// True where more signals than the two required may be entered, each extra one a via.
-        /// Only setting a route runs through anything: a teardown names one signal, and a via on
-        /// the way to a destination that is all the command uses would mean nothing.
+        /// Only setting a route runs through anything: a teardown names one signal, either end of
+        /// the route, and a via would mean nothing.
         /// </summary>
         public bool AcceptsVia => command is PanelCommand.TrainRouteSet or PanelCommand.ShuntingRouteSet;
 
@@ -161,7 +159,7 @@ public static class PanelCommandExtensions
                 PanelCommand.TrainRouteSet => $"{signals}{Enter}",
                 PanelCommand.ShuntingRouteSet => $"{signals}*",
 
-                // Teardown by destination alone, as the keypad's {signal}␛ and {signal}/ do.
+                // Teardown by one end of the route, as the keypad's {signal}␛ and {signal}/ do.
                 PanelCommand.TrainRouteCancel => $"{first}{Cancel}",
                 PanelCommand.ShuntingRouteRelease => $"{first}/",
 

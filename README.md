@@ -218,7 +218,8 @@ alone.
 | `[from][to]*` | Set shunting route |
 | `[from].[to]⏎` | When signal numbers have different digit counts, use `.` as divider (e.g., `121.33⏎`) |
 | `[from].[via].[to]⏎` | Multi-signal route (e.g., `21.31.35⏎`) |
-| `[signal]/` | Clear all routes up to a signal (e.g., `31/`) |
+| `[signal]/` | Clear the route that ends at a signal (e.g., `31/`) or, where none ends there, the one that starts at it (e.g., `21/`) |
+| `[signal]ESC` | Cancel the route, named by either end in the same way |
 | `//` | Clear all train routes and release all locks. Train numbers remain visible until you advance them with the train-number commands below |
 | `ESC ESC` | Cancel all train routes, release all locks, and remove all train numbers |
 | `**` | Set all signals to stop |
@@ -239,7 +240,7 @@ number with one of the arrival commands.
 | `[from][to]=[trainnumber]⏎` | Set route and put the train number on the stretch in front of the origin signal (e.g., `2131=1234⏎`) |
 | `[from].[to]=[trainnumber]⏎` | Same with `.` divider (e.g., `121.33=1234⏎`) |
 | `[signal]=[trainnumber]⏎` | Put a train number that is not running a route on the stretch in front of a signal (e.g., `21=1234⏎`) |
-| `[signal]/` | Clear the route up to that signal **and** move the train number up to the stretch in front of it — confirms arrival |
+| `[signal]/` | Clear the route that ends (or else starts) at that signal **and** move the train number up to the stretch in front of the route's final signal — confirms arrival |
 | `[signal]=⏎` | Move the train number up to the stretch in front of that signal. The signal must lie on the route the train is running and ahead of where it stands. An intermediate signal leaves the route standing; the route's own final signal confirms arrival and clears it |
 | `=[trainnumber]⏎` | Advance that train number one step: to the end of the route it is running, then out onto the run between the last signal and the layout edge (departed), and finally off the diagram (the next station reports it arrived) |
 

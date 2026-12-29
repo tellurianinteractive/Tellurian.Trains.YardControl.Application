@@ -215,7 +215,7 @@ Offset:196
 
 `Undefined` → `Unset` (loaded from config) → `SetMain`/`SetShunting` (active) → `Cancel` (teardown, locks still held) → `Clear` (fully done). `IsSet` = SetMain or SetShunting. `IsTeardown` = Cancel or Clear.
 
-`LockReleaseDelay` applies to every teardown the operator asks for — `[signal]/` and `//` as much as `ESC` and `ESC ESC` — because none of them says where the train is: the route stays magenta (`NotifyRouteCancelling`) with its points locked until the delay is out. The one exception is a train reported at the route's *final signal* (`=[tn]⏎`, `[signal]=⏎`), which puts it standing clear of the points: `ClearArrivedRoute()` passes `trainHasArrived: true` to `TrySetTrainRoute()` and `ExecutePhase2Release()` runs at once. Shunting routes never wait either way.
+`LockReleaseDelay` applies to every teardown the operator asks for — `[signal]/` and `//` as much as `ESC` and `ESC ESC` — because none of them says where the train is: the route stays magenta (`NotifyRouteCancelling`) with its points locked until the delay is out. The one exception is a train reported at the route's *final signal* (`=[tn]⏎`, `[signal]=⏎`), which puts it standing clear of the points: `ClearArrivedRoute()` passes `trainHasArrived: true` to `TrySetTrainRoute()` and `ExecutePhase2Release()` runs at once. Shunting routes never wait either way. `[signal]/` and `[signal]ESC` name the route by either end: `DestinationOfRouteAt()` takes the route ending at the signal first, otherwise the one starting there.
 
 A shunting route clears only signals that have a dwarf part: `NumericKeypadControllerInputs` drops every `SignalTypeExtensions.IsMainOnly` signal (`u`, `i`) from the Go list, from signal included. `YardView.GetSignalAspect()` gives those the `ProceedShunting` aspect at the from signal and at every `IntermediateSignals` entry of an active shunting route, so a main dwarf signal shows a green dwarf part against a grey main part.
 
@@ -574,9 +574,8 @@ first press.
 - **`PanelCommand`** - the sixteen commands plus the two set-switching keys. The three lifecycle
   keys became one `TrainAdvance`: `AdvanceTrainNumber()` deduces *which* step is being taken from
   where the number stands, so three keys would have sent identical characters.
-  - Setting a route takes both ends; **tearing one down takes only the destination**, as the
-    keypad's `{signal}/` does. The pipeline builds `TrainRouteCommand(0, toSignal, …)` regardless,
-    so a from-signal asked for here would be a number typed for nothing. Its `IconName` is one
+  - Setting a route takes both ends; **tearing one down takes only one signal**, either end of the route, as the
+    keypad's `{signal}/` does. Its `IconName` is one
   name for three things: the key's identity in a station file, its picture, and its label.
   `PanelCommandExtensions.ToKeypadKeys()` reduces a completed entry to characters the keypad
   grammar already accepts, so all existing locking, validation and queueing runs unchanged. Four

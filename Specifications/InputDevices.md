@@ -300,12 +300,13 @@ dot, and the entry may be sent as soon as two distinct signals are in. A teardow
 takes no more. The entry never counts a stray empty parameter, and a route from a signal to itself is
 not complete.
 
-### 6.3.1 A teardown names only where the route ends
+### 6.3.1 A teardown names one end of the route
 
 Setting a route needs both ends — which movement, from where to where. **Tearing one down needs only
-the destination.** A route is identified by where it ends, which is what the keypad's `{signal}/`
-form has always relied on, and the pipeline builds `TrainRouteCommand(0, toSignal, …)` however the
-command arrives: the from-signal is discarded before anything is done with it.
+one of them.** The final signal names the route that ends there; where none does, the start signal
+names the route that starts there. So at a signal where one route ends and the next begins, the one
+that ends is torn down first. The keypad's `{signal}/` and `{signal}␛` follow the same rule, which is
+applied in the pipeline (`DestinationOfRouteAt()`).
 
 So Train route · Cancel and Shunting route · Release take one signal, and the divider is dark on
 them — there is no second parameter for it to settle onto.

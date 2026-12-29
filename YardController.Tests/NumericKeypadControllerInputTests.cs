@@ -358,6 +358,27 @@ public class NumericKeypadControllerInputTests
     }
 
     [TestMethod]
+    [DataRow("2131#" + "21/", "", DisplayName = "Cleared by its start signal")]
+    [DataRow("2131#" + "21\x1b", "", DisplayName = "Cancelled by its start signal")]
+    [DataRow("2131#" + "31/", "", DisplayName = "Cleared by its final signal")]
+    [DataRow("2131#3141#" + "31/", "31", DisplayName = "The route ending at the signal goes before the one starting there")]
+    [DataRow("2131#3141#" + "21/", "31", DisplayName = "The start signal names its own route only")]
+    [DataRow("2131#3141#" + "99/", "21,31", DisplayName = "A signal at neither end tears nothing down")]
+    [DataRow("2131#5222#" + "52/" + "21/", "", DisplayName = "A queued route is named by its start signal too")]
+    public async Task VerifyTeardownByEitherEndOfTheRoute(string keys, string expectedActive)
+    {
+        ArrangeRoutesWithoutPoints();
+        var lockings = ServiceProvider.GetRequiredService<TrainRouteLockingsManager>().GetForStation("");
+        Type(keys);
+
+        await Sut.StartAsync(default);
+        await Task.Delay(600, default);
+
+        Assert.AreEqual(expectedActive, string.Join(',', lockings.CurrentRoutes.Select(r => r.FromSignal)));
+        await Sut.StopAsync(default);
+    }
+
+    [TestMethod]
     public async Task VerifyPointCommandsAlwaysSent()
     {
         var yardData = ServiceProvider.GetRequiredService<TestYardDataService>();

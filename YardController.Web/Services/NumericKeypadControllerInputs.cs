@@ -583,7 +583,7 @@ public sealed partial class NumericKeypadControllerInputs(ILogger<NumericKeypadC
                 }
                 else if (command.Length > 1 && command.Length < 5 && command[^1].IsTrainRouteTeardownCommand)
                 {
-                    var trainRouteCommand = new TrainRouteCommand(0, command[0..^1].ToIntOrZero, command[^1].TrainRouteState, []);
+                    var trainRouteCommand = new TrainRouteCommand(0, DestinationOfRouteAt(command[0..^1].ToIntOrZero), command[^1].TrainRouteState, []);
                     _ = await TrySetTrainRoute(trainRouteCommand, role, stoppingToken, trainNumber);
                 }
                 else
@@ -947,6 +947,24 @@ public sealed partial class NumericKeypadControllerInputs(ILogger<NumericKeypadC
             return true;
         }
         return false;
+    }
+
+    /// <summary>
+    /// The final signal of the route a teardown names by one signal, which may be either end of it.
+    /// Where one route ends at the signal and the next starts there, the one that ends is meant;
+    /// an active route is meant before a queued one.
+    /// </summary>
+    private int DestinationOfRouteAt(int signalNumber)
+    {
+        List<TrainRouteCommand> routes =
+        [
+            .. CurrentLockings.CurrentRoutes,
+            .. _queuedRoutes
+                .Where(q => q.StationName.Equals(_currentStation, StringComparison.OrdinalIgnoreCase))
+                .Select(q => q.Route)
+        ];
+        if (routes.Any(route => route.ToSignal == signalNumber)) return signalNumber;
+        return routes.FirstOrDefault(route => route.FromSignal == signalNumber)?.ToSignal ?? signalNumber;
     }
 
     private bool IsSignalNeededByOtherRoute(int signalNumber, int excludeRouteToSignal) =>
