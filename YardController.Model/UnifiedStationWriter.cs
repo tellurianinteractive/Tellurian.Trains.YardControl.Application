@@ -405,40 +405,19 @@ public static class UnifiedStationWriter
         return $"{def.SwitchPoint}({def.Label}{dirChar})";
     }
 
-    private static string FormatAddresses(Point point)
-    {
-        if (point.SubPointMap is not null && point.SubPointMap.Count > 0)
-        {
-            // Has sub-points - check if grouped
-            if (!point.StraightAddresses.SequenceEqual(point.DivergingAddresses))
-            {
-                var straight = FormatAddressesWithSubPoints(point.StraightAddresses, point.SubPointMap);
-                var diverging = FormatAddressesWithSubPoints(point.DivergingAddresses, point.SubPointMap);
-                return $"({straight})+({diverging})-";
-            }
-            return FormatAddressesWithSubPoints(point.StraightAddresses, point.SubPointMap);
-        }
+    private static string FormatAddresses(Point point) =>
+        point.StraightAddresses.SequenceEqual(point.DivergingAddresses)
+            ? FormatAddresses(point, point.StraightAddresses)
+            : $"({FormatAddresses(point, point.StraightAddresses)})+({FormatAddresses(point, point.DivergingAddresses)})-";
 
-        if (!point.StraightAddresses.SequenceEqual(point.DivergingAddresses))
+    private static string FormatAddresses(Point point, IReadOnlyList<int> addresses) =>
+        string.Join(',', addresses.Select(address =>
         {
-            var straight = string.Join(',', point.StraightAddresses);
-            var diverging = string.Join(',', point.DivergingAddresses);
-            return $"({straight})+({diverging})-";
-        }
-
-        return string.Join(',', point.StraightAddresses);
-    }
-
-    private static string FormatAddressesWithSubPoints(IReadOnlyList<int> addresses, IReadOnlyDictionary<int, char> subPointMap)
-    {
-        return string.Join(',', addresses.Select(a =>
-        {
-            var abs = Math.Abs(a);
-            var prefix = a < 0 ? "-" : "";
-            var suffix = subPointMap.TryGetValue(abs, out var sp) ? sp.ToString() : "";
-            return $"{prefix}{abs}{suffix}";
+            var motor = Math.Abs(address);
+            var subPoint = point.SubPointMap is not null && point.SubPointMap.TryGetValue(motor, out var letter) ? $"{letter}" : "";
+            var feedback = point.FeedbackAddresses is not null && point.FeedbackAddresses.TryGetValue(motor, out var reporting) ? string.Create(CultureInfo.InvariantCulture, $";{reporting}") : "";
+            return string.Create(CultureInfo.InvariantCulture, $"{address}{subPoint}{feedback}");
         }));
-    }
 
     /// <summary>
     /// Formats slave clauses for the point (including the leading two-space separator),

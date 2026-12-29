@@ -1,9 +1,9 @@
-﻿using System.Text.RegularExpressions;
+﻿using System.Globalization;
+using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Tellurian.Trains.YardController.Model.Control;
 using Tellurian.Trains.YardController.Model.Control.Extensions;
-using System.Globalization;
 
 namespace Tellurian.Trains.YardController.Model;
 
@@ -454,67 +454,79 @@ public partial class UnifiedStationParser
         }
     }
 
-    private static Point? ParsePointAddresses(int number, string addressPart, int lockAddressOffset, bool isHidden = false)
+    private sealed record MotorAddress(int Address, char? SubPoint, AccessoryMessageKind MessageKind, int? FeedbackAddress);
+
+    private Point? ParsePointAddresses(int number, string addressPart, int lockAddressOffset, bool isHidden = false)
     {
         if (string.IsNullOrWhiteSpace(addressPart)) return null;
 
-        if (addressPart.Contains('('))
-        {
-            var (straightAddresses, straightSubPoints, straightMsgKinds) = ParseGroupedAddressesWithSubPoints(addressPart, '+');
-            var (divergingAddresses, divergingSubPoints, divergingMsgKinds) = ParseGroupedAddressesWithSubPoints(addressPart, '-');
-            if (straightAddresses.Length > 0 || divergingAddresses.Length > 0)
-            {
-                var subPointMap = BuildSubPointMap(straightSubPoints.Concat(divergingSubPoints));
-                var messageKinds = BuildMessageKindMap(straightMsgKinds.Concat(divergingMsgKinds));
-                return new Point(number, straightAddresses, divergingAddresses, lockAddressOffset, subPointMap, IsHidden: isHidden, MessageKinds: messageKinds);
-            }
-        }
-        else
-        {
-            var parsed = addressPart.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                .Select(a => a.Trim().ToAddressWithSubPointAndKind())
-                .Where(p => p.Address != 0)
-                .ToArray();
-            var addresses = parsed.Select(p => p.Address).ToArray();
-            if (addresses.Length > 0)
-            {
-                var subPointMap = BuildSubPointMap(parsed.Select(p => (p.Address, p.SubPoint)));
-                var messageKinds = BuildMessageKindMap(parsed.Select(p => (p.Address, p.MessageKind)));
-                return new Point(number, addresses, addresses, lockAddressOffset, subPointMap, IsHidden: isHidden, MessageKinds: messageKinds);
-            }
-        }
+        var isGrouped = addressPart.Contains('(');
+        var straight = isGrouped ? ParseGroupedAddresses(number, addressPart, '+') : ParseMotorAddresses(number, addressPart);
+        var diverging = isGrouped ? ParseGroupedAddresses(number, addressPart, '-') : straight;
+        if (straight.Count == 0 && diverging.Count == 0) return null;
 
-        return null;
+        IReadOnlyList<MotorAddress> all = isGrouped ? [.. straight, .. diverging] : straight;
+        return new Point(
+            number,
+            [.. straight.Select(m => m.Address)],
+            [.. diverging.Select(m => m.Address)],
+            lockAddressOffset,
+            BuildSubPointMap(all.Select(m => (m.Address, m.SubPoint))),
+            IsHidden: isHidden,
+            MessageKinds: BuildMessageKindMap(all.Select(m => (m.Address, m.MessageKind))),
+            FeedbackAddresses: BuildFeedbackAddressMap(all));
     }
 
-    private static (int[] Addresses, IEnumerable<(int Address, char? SubPoint)> SubPoints, IEnumerable<(int Address, AccessoryMessageKind MessageKind)> MessageKinds) ParseGroupedAddressesWithSubPoints(string addressPart, char positionSuffix)
+    private List<MotorAddress> ParseGroupedAddresses(int number, string addressPart, char positionSuffix)
     {
-        var addresses = new List<int>();
-        var subPoints = new List<(int Address, char? SubPoint)>();
-        var messageKinds = new List<(int Address, AccessoryMessageKind MessageKind)>();
-        var searchSuffix = ")" + positionSuffix;
+        var motors = new List<MotorAddress>();
+        var searchSuffix = $"){positionSuffix}";
         var suffixIndex = addressPart.IndexOf(searchSuffix, StringComparison.Ordinal);
 
         while (suffixIndex >= 0)
         {
             var openIndex = addressPart.LastIndexOf('(', suffixIndex);
-            if (openIndex >= 0 && openIndex < suffixIndex)
-            {
-                var addressesStr = addressPart.Substring(openIndex + 1, suffixIndex - openIndex - 1);
-                var parsed = addressesStr.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                    .Select(a => a.ToAddressWithSubPointAndKind())
-                    .Where(p => p.Address != 0);
-                foreach (var p in parsed)
-                {
-                    addresses.Add(p.Address);
-                    subPoints.Add((p.Address, p.SubPoint));
-                    messageKinds.Add((p.Address, p.MessageKind));
-                }
-            }
+            if (openIndex >= 0)
+                motors.AddRange(ParseMotorAddresses(number, addressPart[(openIndex + 1)..suffixIndex]));
             suffixIndex = addressPart.IndexOf(searchSuffix, suffixIndex + 2, StringComparison.Ordinal);
         }
 
-        return ([.. addresses], subPoints, messageKinds);
+        return motors;
+    }
+
+    /// <summary>
+    /// Parses comma-separated motor addresses, each optionally paired with the address that reports
+    /// its position: <c>840a;940,-843b;-943</c>.
+    /// </summary>
+    private List<MotorAddress> ParseMotorAddresses(int number, string addresses)
+    {
+        var motors = new List<MotorAddress>();
+        foreach (var token in addresses.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var parts = token.Split(';', 2, StringSplitOptions.TrimEntries);
+            var (address, subPoint, messageKind) = parts[0].ToAddressWithSubPointAndKind();
+            if (address == 0) continue;
+
+            int? feedbackAddress = null;
+            if (parts.Length == 2)
+            {
+                if (int.TryParse(parts[1], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var parsed)
+                    && Math.Abs((long)parsed) is > 0 and <= short.MaxValue)
+                    feedbackAddress = parsed;
+                else
+                    LogInvalidPointFeedbackAddress(parts[1], number);
+            }
+            motors.Add(new MotorAddress(address, subPoint, messageKind, feedbackAddress));
+        }
+        return motors;
+    }
+
+    private static Dictionary<int, int>? BuildFeedbackAddressMap(IEnumerable<MotorAddress> motors)
+    {
+        var map = new Dictionary<int, int>();
+        foreach (var motor in motors)
+            if (motor.FeedbackAddress is { } feedbackAddress) map[Math.Abs(motor.Address)] = feedbackAddress;
+        return map.Count > 0 ? map : null;
     }
 
     private static IReadOnlyDictionary<int, char>? BuildSubPointMap(
@@ -542,7 +554,7 @@ public partial class UnifiedStationParser
         return int.TryParse(digits, out var number) ? number : 0;
     }
 
-    private static void ParseHiddenPointLine(
+    private void ParseHiddenPointLine(
         string line,
         List<Point> points,
         ref int lockAddressOffset)
@@ -1424,6 +1436,9 @@ public partial class UnifiedStationParser
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Invalid occupancy section number in line: {Line}")]
     private partial void LogInvalidOccupancySectionNumber(string line);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Invalid feedback address '{Address}' for point {Point}; the motor address is listened to instead")]
+    private partial void LogInvalidPointFeedbackAddress(string address, int point);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Invalid feedback address '{Address}' for occupancy section {Section}")]
     private partial void LogInvalidOccupancySectionAddress(string address, int section);

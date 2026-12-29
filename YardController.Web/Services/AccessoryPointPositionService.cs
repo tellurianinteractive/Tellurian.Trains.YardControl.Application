@@ -2,13 +2,16 @@ using System.Collections.Concurrent;
 using Tellurian.Trains.Communications.Interfaces;
 using Tellurian.Trains.Communications.Interfaces.Accessories;
 using Tellurian.Trains.YardController.Model.Control;
+using Tellurian.Trains.YardController.Model.Control.Extensions;
 
 namespace YardController.Web.Services;
 
 /// <summary>
 /// Protocol-agnostic <see cref="IPointPositionService"/>. Subscribes to accessory-state notifications
 /// from whichever command-station adapter is wired up (LocoNet or Z21) and maps hardware addresses
-/// back to point numbers using the station configuration. Addresses are assumed unique across stations.
+/// back to point numbers using the station configuration. A motor paired with a feedback address is
+/// followed on that address alone, so the position changes when the point is reported to have moved
+/// and not when it is commanded. Addresses are assumed unique across stations.
 /// </summary>
 public sealed partial class AccessoryPointPositionService : BackgroundService, IPointPositionService, IObserver<Notification>
 {
@@ -17,7 +20,7 @@ public sealed partial class AccessoryPointPositionService : BackgroundService, I
     private readonly ILogger<AccessoryPointPositionService> _logger;
     private readonly ConcurrentDictionary<(string StationName, int PointNumber), PointPosition> _positions = new();
     private readonly ConcurrentDictionary<(string StationName, int PointNumber, char SubPoint), PointPosition> _subPointPositions = new();
-    private Dictionary<int, List<(string StationName, int PointNumber, bool Inverted, char? SubPoint)>> _addressMap = new();
+    private Dictionary<int, List<(string StationName, int PointNumber, PointPositionSource Source)>> _addressMap = new();
     private IDisposable? _subscription;
 
     public AccessoryPointPositionService(
@@ -66,7 +69,7 @@ public sealed partial class AccessoryPointPositionService : BackgroundService, I
 
     private void BuildAddressMap()
     {
-        var map = new Dictionary<int, List<(string StationName, int PointNumber, bool Inverted, char? SubPoint)>>();
+        var map = new Dictionary<int, List<(string StationName, int PointNumber, PointPositionSource Source)>>();
 
         foreach (var stationName in _yardDataService.AvailableStations)
         {
@@ -75,36 +78,14 @@ public sealed partial class AccessoryPointPositionService : BackgroundService, I
 
             foreach (var point in stationData.Points.Where(p => !p.IsAddressOnly))
             {
-                var straightAbsAddresses = new HashSet<int>(point.StraightAddresses.Select(Math.Abs));
-
-                foreach (var address in point.StraightAddresses)
+                foreach (var source in point.PositionSources)
                 {
-                    var absAddress = Math.Abs(address);
-                    var inverted = address < 0;
-                    char? subPoint = point.SubPointMap is not null && point.SubPointMap.TryGetValue(absAddress, out var sp) ? sp : null;
-                    if (!map.TryGetValue(absAddress, out var list))
+                    if (!map.TryGetValue(source.Address, out var list))
                     {
                         list = [];
-                        map[absAddress] = list;
+                        map[source.Address] = list;
                     }
-                    list.Add((stationName, point.Number, inverted, subPoint));
-                }
-
-                // Add diverging-only addresses with opposite inverted convention:
-                // For StraightAddresses: positive → closed=Straight, negative → closed=Diverging
-                // For DivergingAddresses: positive → closed=Diverging, negative → closed=Straight
-                foreach (var address in point.DivergingAddresses)
-                {
-                    var absAddress = Math.Abs(address);
-                    if (straightAbsAddresses.Contains(absAddress)) continue;
-                    var inverted = address > 0; // opposite of straight convention
-                    char? subPoint = point.SubPointMap is not null && point.SubPointMap.TryGetValue(absAddress, out var sp) ? sp : null;
-                    if (!map.TryGetValue(absAddress, out var list))
-                    {
-                        list = [];
-                        map[absAddress] = list;
-                    }
-                    list.Add((stationName, point.Number, inverted, subPoint));
+                    list.Add((stationName, point.Number, source));
                 }
             }
         }
@@ -122,27 +103,22 @@ public sealed partial class AccessoryPointPositionService : BackgroundService, I
 
         if (!_addressMap.TryGetValue(hardwareAddress, out var mappings)) return;
 
-        foreach (var mapping in mappings)
+        foreach (var (stationName, pointNumber, source) in mappings)
         {
-            var position = function == Position.ClosedOrGreen
-                ? (mapping.Inverted ? PointPosition.Diverging : PointPosition.Straight)
-                : (mapping.Inverted ? PointPosition.Straight : PointPosition.Diverging);
+            var position = source.PositionWhen(isClosed: function == Position.ClosedOrGreen);
 
-            if (mapping.SubPoint.HasValue)
+            if (source.SubPoint is { } subPoint)
             {
-                _subPointPositions[(mapping.StationName, mapping.PointNumber, mapping.SubPoint.Value)] = position;
+                _subPointPositions[(stationName, pointNumber, subPoint)] = position;
+                LogSubPointPositionFeedback(pointNumber, subPoint, position, stationName, hardwareAddress, source.IsInverted);
             }
             else
             {
-                _positions[(mapping.StationName, mapping.PointNumber)] = position;
+                _positions[(stationName, pointNumber)] = position;
+                LogPointPositionFeedback(pointNumber, position, stationName, hardwareAddress, source.IsInverted);
             }
 
-            if (mapping.SubPoint.HasValue)
-                LogSubPointPositionFeedback(mapping.PointNumber, mapping.SubPoint.Value, position, mapping.StationName, hardwareAddress, mapping.Inverted);
-            else
-                LogPointPositionFeedback(mapping.PointNumber, position, mapping.StationName, hardwareAddress, mapping.Inverted);
-
-            PositionChanged?.Invoke(new PointPositionFeedback(mapping.StationName, mapping.PointNumber, position, mapping.SubPoint));
+            PositionChanged?.Invoke(new PointPositionFeedback(stationName, pointNumber, position, source.SubPoint));
         }
     }
 
