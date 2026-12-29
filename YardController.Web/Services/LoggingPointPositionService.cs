@@ -63,27 +63,10 @@ public sealed class LoggingPointPositionService : IPointPositionService, IDispos
 
             foreach (var point in stationData.Points.Where(p => !p.IsAddressOnly))
             {
-                var straightAbsAddresses = new HashSet<int>(point.StraightAddresses.Select(Math.Abs));
-
-                foreach (var address in point.StraightAddresses)
+                foreach (var address in point.StraightAddresses.Concat(point.DivergingAddresses).DistinctBy(Math.Abs))
                 {
                     var absAddress = Math.Abs(address);
                     var inverted = address < 0;
-                    char? subPoint = point.SubPointMap is not null && point.SubPointMap.TryGetValue(absAddress, out var sp) ? sp : null;
-                    if (!map.TryGetValue(absAddress, out var list))
-                    {
-                        list = [];
-                        map[absAddress] = list;
-                    }
-                    list.Add((stationName, point.Number, inverted, subPoint));
-                }
-
-                // Add diverging-only addresses with opposite inverted convention
-                foreach (var address in point.DivergingAddresses)
-                {
-                    var absAddress = Math.Abs(address);
-                    if (straightAbsAddresses.Contains(absAddress)) continue;
-                    var inverted = address > 0; // opposite of straight convention
                     char? subPoint = point.SubPointMap is not null && point.SubPointMap.TryGetValue(absAddress, out var sp) ? sp : null;
                     if (!map.TryGetValue(absAddress, out var list))
                     {

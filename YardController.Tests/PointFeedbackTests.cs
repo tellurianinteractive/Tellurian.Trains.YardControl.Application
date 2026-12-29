@@ -15,6 +15,9 @@ public sealed class PointFeedbackTests
 {
     private const string Station = "TestStation";
 
+    private static string MunkerödPath => Path.GetFullPath(Path.Combine(
+        AppContext.BaseDirectory, "..", "..", "..", "..", "YardController.Web", "Data", "Munkeröd.txt"));
+
     public required TestContext TestContext { get; set; }
 
     [TestMethod]
@@ -120,6 +123,97 @@ public sealed class PointFeedbackTests
         Assert.HasCount(2, reported);
 
         await service.StopAsync(TestContext.CancellationToken);
+    }
+
+    [TestMethod]
+    [DataRow("(830)+(830,835)-")]
+    [DataRow("(830)+(835)-")]
+    [DataRow("(830a,-836b)+(830a,-836b,835)-")]
+    [DataRow("809a,-812b")]
+    public async Task ReportsOfItsOwnCommandsPutTheWholePointWhereItWasSet(string addresses)
+    {
+        using var yardData = new TestYardDataService { AvailableStations = [Station] };
+        var point = ParsePoint(addresses);
+        yardData.AddPoint(point);
+        var notifications = new TestNotifications();
+        using var service = new AccessoryPointPositionService(notifications, yardData, NullLogger<AccessoryPointPositionService>.Instance);
+        await service.StartAsync(TestContext.CancellationToken);
+        var observer = await notifications.Subscribed.WaitAsync(TestContext.CancellationToken);
+
+        foreach (var position in new[] { PointPosition.Diverging, PointPosition.Straight, PointPosition.Diverging })
+        {
+            var motors = position == PointPosition.Straight ? point.StraightAddresses : point.DivergingAddresses;
+            foreach (var (address, command) in PointCommand.Create(1, position, motors).ToAccessoryCommands())
+                observer.OnNext(new AccessoryNotification(address, command.Function, DateTimeOffset.UnixEpoch));
+
+            Assert.AreEqual(position, service.GetPosition(Station, 1));
+            Assert.AreEqual(position, service.GetAllPositions(Station)[1]);
+        }
+
+        await service.StopAsync(TestContext.CancellationToken);
+    }
+
+    [TestMethod]
+    public async Task WholePointIsUnknownUntilItsHalvesAgree()
+    {
+        using var yardData = new TestYardDataService { AvailableStations = [Station] };
+        yardData.AddPoint(ParsePoint("809a,812b"));
+        var notifications = new TestNotifications();
+        using var service = new AccessoryPointPositionService(notifications, yardData, NullLogger<AccessoryPointPositionService>.Instance);
+        await service.StartAsync(TestContext.CancellationToken);
+        var observer = await notifications.Subscribed.WaitAsync(TestContext.CancellationToken);
+
+        observer.OnNext(Notify(809, Position.ClosedOrGreen));
+        Assert.AreEqual(PointPosition.Undefined, service.GetPosition(Station, 1), "half b has not reported");
+        Assert.AreEqual(PointPosition.Undefined, service.GetPosition(Station, 1, 'b'));
+
+        observer.OnNext(Notify(812, Position.ThrownOrRed));
+        Assert.AreEqual(PointPosition.Undefined, service.GetPosition(Station, 1), "the halves differ");
+        Assert.IsEmpty(service.GetAllPositions(Station));
+
+        observer.OnNext(Notify(812, Position.ClosedOrGreen));
+        Assert.AreEqual(PointPosition.Straight, service.GetPosition(Station, 1));
+
+        await service.StopAsync(TestContext.CancellationToken);
+    }
+
+    [TestMethod]
+    [DataRow(8, 29)]
+    [DataRow(29, 8)]
+    public async Task MunkerödCrossingIsClearOnceTheOtherPointHasReportedStraight(int governing, int other)
+    {
+        var station = await new UnifiedStationParser().ParseFileAsync(MunkerödPath);
+        using var yardData = new TestYardDataService { AvailableStations = [Station] };
+        foreach (var point in station.Points) yardData.AddPoint(point);
+        var notifications = new TestNotifications();
+        using var service = new AccessoryPointPositionService(notifications, yardData, NullLogger<AccessoryPointPositionService>.Instance);
+        await service.StartAsync(TestContext.CancellationToken);
+        var observer = await notifications.Subscribed.WaitAsync(TestContext.CancellationToken);
+        var layingAWay = new PointCommand(governing, PointPosition.Diverging);
+
+        Assert.IsNotEmpty(station.Topology.CrossingConditionsInTheWay(layingAWay, n => service.GetPosition(Station, n)));
+
+        var otherPoint = station.Points.Single(p => p.Number == other);
+        foreach (var (address, command) in PointCommand.Create(other, PointPosition.Straight, otherPoint.StraightAddresses).ToAccessoryCommands())
+            observer.OnNext(new AccessoryNotification(address, command.Function, DateTimeOffset.UnixEpoch));
+
+        Assert.IsEmpty(station.Topology.CrossingConditionsInTheWay(layingAWay, n => service.GetPosition(Station, n)));
+
+        await service.StopAsync(TestContext.CancellationToken);
+    }
+
+    [TestMethod]
+    public void SimulationReadsADivergingOnlyAddressTheSameWay()
+    {
+        using var yardData = new TestYardDataService { AvailableStations = [Station] };
+        yardData.AddPoint(ParsePoint("(830)+(835)-"));
+        yardData.AddPoint(2, [835]);
+        var points = new PointNotificationService();
+        using var service = new LoggingPointPositionService(points, new TrainRouteNotificationService(), yardData);
+
+        points.NotifyPointSet(Station, PointCommand.Create(2, PointPosition.Diverging, [835]), "");
+
+        Assert.AreEqual(PointPosition.Diverging, service.GetPosition(Station, 1));
     }
 
     private static AccessoryNotification Notify(short address, Position position) =>

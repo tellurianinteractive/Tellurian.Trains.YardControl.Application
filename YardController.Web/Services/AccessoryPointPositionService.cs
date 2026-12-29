@@ -21,6 +21,7 @@ public sealed partial class AccessoryPointPositionService : BackgroundService, I
     private readonly ConcurrentDictionary<(string StationName, int PointNumber), PointPosition> _positions = new();
     private readonly ConcurrentDictionary<(string StationName, int PointNumber, char SubPoint), PointPosition> _subPointPositions = new();
     private Dictionary<int, List<(string StationName, int PointNumber, PointPositionSource Source)>> _addressMap = new();
+    private Dictionary<(string StationName, int PointNumber), char[]> _halves = new();
     private IDisposable? _subscription;
 
     public AccessoryPointPositionService(
@@ -35,17 +36,35 @@ public sealed partial class AccessoryPointPositionService : BackgroundService, I
 
     public event Action<PointPositionFeedback>? PositionChanged;
 
-    public PointPosition GetPosition(string stationName, int pointNumber) =>
-        _positions.TryGetValue((stationName, pointNumber), out var position) ? position : PointPosition.Undefined;
+    /// <summary>
+    /// Where the whole point stands. A paired point reports half by half, so it stands where its
+    /// halves agree that it does, and is unknown while they differ or one has not reported.
+    /// </summary>
+    public PointPosition GetPosition(string stationName, int pointNumber)
+    {
+        if (!_halves.TryGetValue((stationName, pointNumber), out var halves))
+            return _positions.GetValueOrDefault((stationName, pointNumber));
+
+        var first = GetHalfPosition(stationName, pointNumber, halves[0]);
+        return halves.All(half => GetHalfPosition(stationName, pointNumber, half) == first) ? first : PointPosition.Undefined;
+    }
 
     public PointPosition GetPosition(string stationName, int pointNumber, char subPoint) =>
-        _subPointPositions.TryGetValue((stationName, pointNumber, subPoint), out var pos)
-            ? pos : GetPosition(stationName, pointNumber);
+        _halves.TryGetValue((stationName, pointNumber), out var halves) && halves.Contains(subPoint)
+            ? GetHalfPosition(stationName, pointNumber, subPoint)
+            : GetPosition(stationName, pointNumber);
 
     public IReadOnlyDictionary<int, PointPosition> GetAllPositions(string stationName) =>
-        _positions
-            .Where(kvp => kvp.Key.StationName.Equals(stationName, StringComparison.OrdinalIgnoreCase))
-            .ToDictionary(kvp => kvp.Key.PointNumber, kvp => kvp.Value);
+        _positions.Keys
+            .Concat(_halves.Keys)
+            .Where(key => key.StationName.Equals(stationName, StringComparison.OrdinalIgnoreCase))
+            .Distinct()
+            .Select(key => (key.PointNumber, Position: GetPosition(key.StationName, key.PointNumber)))
+            .Where(point => point.Position != PointPosition.Undefined)
+            .ToDictionary(point => point.PointNumber, point => point.Position);
+
+    private PointPosition GetHalfPosition(string stationName, int pointNumber, char subPoint) =>
+        _subPointPositions.GetValueOrDefault((stationName, pointNumber, subPoint));
 
     protected override Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -70,6 +89,7 @@ public sealed partial class AccessoryPointPositionService : BackgroundService, I
     private void BuildAddressMap()
     {
         var map = new Dictionary<int, List<(string StationName, int PointNumber, PointPositionSource Source)>>();
+        var halves = new Dictionary<(string StationName, int PointNumber), char[]>();
 
         foreach (var stationName in _yardDataService.AvailableStations)
         {
@@ -78,7 +98,11 @@ public sealed partial class AccessoryPointPositionService : BackgroundService, I
 
             foreach (var point in stationData.Points.Where(p => !p.IsAddressOnly))
             {
-                foreach (var source in point.PositionSources)
+                var sources = point.PositionSources;
+                char[] letters = [.. sources.Select(source => source.SubPoint).OfType<char>().Distinct()];
+                if (letters.Length > 0) halves[(stationName, point.Number)] = letters;
+
+                foreach (var source in sources)
                 {
                     if (!map.TryGetValue(source.Address, out var list))
                     {
@@ -90,6 +114,7 @@ public sealed partial class AccessoryPointPositionService : BackgroundService, I
             }
         }
 
+        _halves = halves;
         _addressMap = map;
         LogAddressMapBuilt(map.Count, _yardDataService.AvailableStations.Count);
     }

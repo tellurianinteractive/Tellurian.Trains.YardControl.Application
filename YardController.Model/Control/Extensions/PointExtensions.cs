@@ -16,13 +16,10 @@ public static class PointExtensions
         {
             get
             {
-                var straightMotors = point.StraightAddresses.Select(Math.Abs).ToHashSet();
-                // An address used only when diverging has the opposite convention: positive means closed is diverging.
                 var motors = point.StraightAddresses
-                    .Select(a => (Address: Math.Abs(a), IsInverted: a < 0))
-                    .Concat(point.DivergingAddresses
-                        .Where(a => !straightMotors.Contains(Math.Abs(a)))
-                        .Select(a => (Address: Math.Abs(a), IsInverted: a > 0)));
+                    .Concat(point.DivergingAddresses)
+                    .DistinctBy(Math.Abs)
+                    .Select(a => (Address: Math.Abs(a), IsInverted: a < 0));
 
                 return [.. motors
                     .GroupBy(m => point.SubPointOf(m.Address))
