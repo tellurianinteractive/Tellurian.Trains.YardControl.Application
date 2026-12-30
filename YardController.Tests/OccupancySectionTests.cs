@@ -421,8 +421,8 @@ public class OccupancySectionTests
         Assert.AreEqual(2, sections.Count);
         Assert.AreEqual(new GridCoordinate(2, 0), sections[0].From);
         Assert.AreEqual(new GridCoordinate(2, 2), sections[0].To);
-        Assert.AreEqual(901, sections[0].Address);
-        Assert.IsNull(sections[1].Address);
+        Assert.AreSequenceEqual([901], sections[0].Addresses);
+        Assert.IsEmpty(sections[1].Addresses);
     }
 
     [TestMethod]

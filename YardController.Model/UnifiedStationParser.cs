@@ -1030,8 +1030,9 @@ public partial class UnifiedStationParser
 
     /// <summary>
     /// Parses one line of the [OccupancySections] section: <c>number:from,to  @address</c>.
-    /// The address is the detector's feedback address and may be left out while the stretch
-    /// is not wired to anything. A <c>!</c> after the number marks a stretch that holds its
+    /// The address is the detector's feedback address, or several separated by commas, and may be left
+    /// out while the stretch is not wired to anything; a minus sign before it says that the detector reports low while
+    /// the stretch is occupied. A <c>!</c> after the number marks a stretch that holds its
     /// occupied indication until an operator frees it by hand.
     /// </summary>
     private void ParseOccupancySectionLine(string line, List<OccupancySection> sections)
@@ -1057,23 +1058,24 @@ public partial class UnifiedStationParser
         var from = GridCoordinate.Parse(match.Groups[3].Value);
         var to = GridCoordinate.Parse(match.Groups[4].Value);
 
-        int? address = null;
-        if (!string.IsNullOrEmpty(addressPart))
+        var addresses = new List<int>();
+        foreach (var address in (addressPart ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
-            if (int.TryParse(addressPart, out var parsed) && parsed > 0) address = parsed;
-            else LogInvalidOccupancySectionAddress(addressPart, number);
+            if (int.TryParse(address, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var parsed) && Math.Abs((long)parsed) is > 0 and <= ushort.MaxValue)
+                addresses.Add(parsed);
+            else LogInvalidOccupancySectionAddress(address, number);
         }
 
         // A hold answers a detector that has fallen silent. With no detector there is nothing to
         // answer, and the stretch would latch the moment anything reported it free, never to let
         // go — so the flag is dropped rather than kept as a trap.
-        if (requiresManualRelease && address is null)
+        if (requiresManualRelease && addresses.Count == 0)
         {
             LogOccupancySectionHoldWithoutAddress(number);
             requiresManualRelease = false;
         }
 
-        sections.Add(new OccupancySection(number, from, to, address, requiresManualRelease));
+        sections.Add(new OccupancySection(number, from, to, addresses, requiresManualRelease));
     }
 
     /// <summary>
@@ -1100,8 +1102,8 @@ public partial class UnifiedStationParser
             if (!numbers.Add(section.Number))
                 LogDuplicateOccupancySectionNumber(section.Number);
 
-            if (section.HasAddress && !addresses.Add(section.Address!.Value))
-                LogDuplicateOccupancySectionAddress(section.Address!.Value, section.Number);
+            foreach (var address in section.Addresses.Select(Math.Abs).Where(address => !addresses.Add(address)))
+                LogDuplicateOccupancySectionAddress(address, section.Number);
 
             if (graph.GetNode(section.From) is null)
                 LogOccupancySectionCoordinateNotInGraph(section.Number, section.From);

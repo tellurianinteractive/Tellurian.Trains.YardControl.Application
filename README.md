@@ -522,6 +522,8 @@ Comments start with a single quote (`'`). Section names are case-insensitive.
 
 - The number is the stretch's only identity: a whole number from 1 upwards, without letters or names, unique within the station. Gaps are allowed and the order does not matter. A number used twice gives a warning in the log and must be corrected, since the two stretches are then mixed up.
 - The number is what `T[number]+` and `T[number]-` refer to. A `!` after it (`3!:3.0,3.2  @903`) marks a stretch that stays occupied until it is freed by hand; the mark is not part of the number, and it needs an address.
+- A detector normally reports high when the stretch is occupied. For one that reports low, write a minus sign before the address: `@-1150`.
+- A stretch can have several detectors, separated by commas: `@-1605,-1625`. It is occupied while at least one of them reports it.
 - The address is the detector's number, 1 to 65535. For a Z21 CAN detector it is *module address × 8 + port*. See [Addresses that may not clash](#addresses-that-may-not-clash).
 - Stretches may share an address, and are then reported occupied together. The log warns about it, but over points and crossings it is intended.
 - Keep the stretches that end at signals even when they have no address. Train numbers need them: a train number is given for a signal, and is kept on the stretch leading up to that signal, with or without a detector.

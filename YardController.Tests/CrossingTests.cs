@@ -224,8 +224,8 @@ public class CrossingTests
     {
         var topology = new UnifiedStationParser().Parse(File.ReadAllText(MunkerödPath)).Topology;
         var tracks = topology.MapOccupancySectionTracks([
-            new OccupancySection(1, new GridCoordinate(4, 7), new GridCoordinate(7, 10), 905),
-            new OccupancySection(2, new GridCoordinate(7, 6), new GridCoordinate(4, 9), 905)]);
+            new OccupancySection(1, new GridCoordinate(4, 7), new GridCoordinate(7, 10), [905]),
+            new OccupancySection(2, new GridCoordinate(7, 6), new GridCoordinate(4, 9), [905])]);
         PointPosition PositionOf(PointDefinition point) =>
             point.Label.TrimEnd('a', 'b') == $"{diverging}" ? PointPosition.Diverging : PointPosition.Straight;
 

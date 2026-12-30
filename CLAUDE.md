@@ -189,6 +189,8 @@ row.col|                                 ' gap at node only
 1:2.0,2.2 @901                      ' track detection stretch, address optional
 2:2.2,2.4                           ' number:from,to — no direction, ends are coordinates
 3!:3.0,3.2 @903                     ' ! = holds its occupied indication until freed by hand
+4:3.2,3.4 @-904                     ' - = the detector reports low while occupied
+5:3.4,3.6 @905,-906                 ' several detectors: occupied while any of them reports it
 
 [Turntable]
 Tracks:1-17

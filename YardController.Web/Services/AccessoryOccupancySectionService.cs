@@ -19,7 +19,8 @@ public sealed partial class AccessoryOccupancySectionService : BackgroundService
     private readonly IYardDataService _yardDataService;
     private readonly ILogger<AccessoryOccupancySectionService> _logger;
     private readonly ConcurrentDictionary<(string StationName, int SectionNumber), bool> _occupancies = new();
-    private Dictionary<int, List<(string StationName, int SectionNumber)>> _addressToSectionMap = new();
+    private Dictionary<int, List<(string StationName, int SectionNumber, IReadOnlyList<int> Addresses)>> _addressToSectionMap = new();
+    private readonly ConcurrentDictionary<int, bool> _detectorLevels = new();
     private IDisposable? _subscription;
 
     public AccessoryOccupancySectionService(
@@ -67,7 +68,7 @@ public sealed partial class AccessoryOccupancySectionService : BackgroundService
 
     private void BuildAddressMap()
     {
-        var map = new Dictionary<int, List<(string StationName, int SectionNumber)>>();
+        var map = new Dictionary<int, List<(string StationName, int SectionNumber, IReadOnlyList<int> Addresses)>>();
         foreach (var stationName in _yardDataService.AvailableStations)
         {
             var stationData = _yardDataService.GetStationData(stationName);
@@ -75,9 +76,11 @@ public sealed partial class AccessoryOccupancySectionService : BackgroundService
 
             foreach (var section in stationData.OccupancySections.Where(s => s.HasAddress))
             {
-                var address = section.Address!.Value;
-                if (!map.TryGetValue(address, out var sections)) map[address] = sections = [];
-                sections.Add((stationName, section.Number));
+                foreach (var address in section.Addresses.Select(Math.Abs).Distinct())
+                {
+                    if (!map.TryGetValue(address, out var sections)) map[address] = sections = [];
+                    sections.Add((stationName, section.Number, section.Addresses));
+                }
             }
         }
         _addressToSectionMap = map;
@@ -87,14 +90,19 @@ public sealed partial class AccessoryOccupancySectionService : BackgroundService
     void IObserver<Notification>.OnNext(Notification value)
     {
         if (value is not OccupancyNotification notification) return;
+        _detectorLevels[notification.FeedbackAddress] = notification.IsOccupied;
         if (!_addressToSectionMap.TryGetValue(notification.FeedbackAddress, out var sections)) return;
 
-        foreach (var (stationName, sectionNumber) in sections)
+        foreach (var (stationName, sectionNumber, addresses) in sections)
         {
-            LogOccupancyFeedback(sectionNumber, notification.IsOccupied ? "occupied" : "free", stationName, notification.FeedbackAddress);
-            UpdateOccupancy(stationName, sectionNumber, notification.IsOccupied);
+            var isOccupied = addresses.Any(IsReportedOccupied);
+            LogOccupancyFeedback(sectionNumber, isOccupied ? "occupied" : "free", stationName, notification.FeedbackAddress);
+            UpdateOccupancy(stationName, sectionNumber, isOccupied);
         }
     }
+
+    private bool IsReportedOccupied(int address) =>
+        _detectorLevels.TryGetValue(Math.Abs(address), out var level) && level == address > 0;
 
     private void UpdateOccupancy(string stationName, int sectionNumber, bool isOccupied)
     {

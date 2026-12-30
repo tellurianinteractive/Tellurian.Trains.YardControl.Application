@@ -24,8 +24,8 @@ public class OccupancyHoldTests
     private static (LatchingOccupancySectionService Latching, LoggingOccupancySectionService Inner) CreateService()
     {
         var data = new TestYardDataService { CurrentStationName = Station, AvailableStations = [Station] };
-        data.AddOccupancySection(new OccupancySection(Holding, new GridCoordinate(2, 0), new GridCoordinate(2, 2), 901, RequiresManualRelease: true));
-        data.AddOccupancySection(new OccupancySection(Ordinary, new GridCoordinate(2, 2), new GridCoordinate(2, 4), 902));
+        data.AddOccupancySection(new OccupancySection(Holding, new GridCoordinate(2, 0), new GridCoordinate(2, 2), [901], RequiresManualRelease: true));
+        data.AddOccupancySection(new OccupancySection(Ordinary, new GridCoordinate(2, 2), new GridCoordinate(2, 4), [902]));
         data.AddOccupancySection(new OccupancySection(Undetected, new GridCoordinate(3, 0), new GridCoordinate(3, 2), null, RequiresManualRelease: true));
 
         var inner = new LoggingOccupancySectionService(NullLogger<LoggingOccupancySectionService>.Instance);
@@ -196,7 +196,7 @@ public class OccupancyHoldTests
         await using var services = ServiceProvider.InstanceForTesting;
         var yardData = services.GetRequiredService<TestYardDataService>();
         yardData.AddPoint(3, [803]);
-        yardData.AddOccupancySection(new OccupancySection(3, new GridCoordinate(2, 0), new GridCoordinate(2, 2), 903));
+        yardData.AddOccupancySection(new OccupancySection(3, new GridCoordinate(2, 0), new GridCoordinate(2, 2), [903]));
         var results = new List<PointResult>();
         services.GetRequiredService<IPointNotificationService>().PointChanged += results.Add;
         var positions = services.GetRequiredService<IPointPositionService>();

@@ -100,6 +100,7 @@ LockReleaseDelay:10
 ' this section was missing. Syntax: number:from,to  @address — a stretch has no direction
 ' and the feedback address is optional, so a stretch not yet wired to a detector is left
 ' without one. Stretches overlap where the track branches; that is expected.
+16:5.43,5.49 @-1150
 1:11.3,11.6
 2:11.5,11.11
 3:11.5,11.21
@@ -108,7 +109,7 @@ LockReleaseDelay:10
 6:6.56,6.59
 7:17.25,17.31
 8:18.25,18.33
-9:19.26,19.33
+9:19.26,19.33 @-1605,-1625
 10:11.21,11.28
 11:9.1,9.9
 12:10.42,10.49

@@ -100,7 +100,7 @@ public static class UnifiedStationWriter
     {
         var number = section.RequiresManualRelease ? $"{section.Number}!" : section.Number.ToString(CultureInfo.InvariantCulture);
         return section.HasAddress
-            ? $"{number}:{section.From},{section.To}  @{section.Address}"
+            ? $"{number}:{section.From},{section.To}  @{string.Join(',', section.Addresses.Select(address => address.ToString(CultureInfo.InvariantCulture)))}"
             : $"{number}:{section.From},{section.To}";
     }
 

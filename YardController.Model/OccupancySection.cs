@@ -9,9 +9,10 @@ namespace Tellurian.Trains.YardController.Model;
 /// <param name="Number">Section identifier, unique within the station.</param>
 /// <param name="From">One end of the stretch.</param>
 /// <param name="To">The other end.</param>
-/// <param name="Address">
-/// The feedback address the stretch reports occupancy on, or null while it is not connected to
-/// any detector. A section without an address is drawn but never turns red on its own. Several
+/// <param name="Addresses">
+/// The feedback addresses of the stretch's detectors, empty while it is not connected to any. It is
+/// occupied while at least one of them reports it. An address is negative when its detector reports
+/// low while occupied. A section without an address is drawn but never turns red on its own. Several
 /// stretches may share an address: where the track branches they are the ways through one piece
 /// of isolated rail, which is one detector, and the points tell them apart.
 /// </param>
@@ -22,14 +23,16 @@ namespace Tellurian.Trains.YardController.Model;
 /// Holding the indication until someone says otherwise is the safe direction — the stretch is
 /// occupied until a person has looked at it.
 /// <para>
-/// Only meaningful with an <see cref="Address"/>: a stretch with no detector behind it never
+/// Only meaningful with <see cref="Addresses"/>: a stretch with no detector behind it never
 /// reports free on its own, so there is no automatic indication to override. The parser drops
 /// the flag from an unaddressed stretch and warns.
 /// </para>
 /// </param>
-public record OccupancySection(int Number, GridCoordinate From, GridCoordinate To, int? Address = null, bool RequiresManualRelease = false)
+public record OccupancySection(int Number, GridCoordinate From, GridCoordinate To, IReadOnlyList<int>? Addresses = null, bool RequiresManualRelease = false)
 {
-    public bool HasAddress => Address is > 0;
+    public IReadOnlyList<int> Addresses { get; } = Addresses ?? [];
+
+    public bool HasAddress => Addresses.Count > 0;
 
     /// <summary>
     /// True when this stretch latches: it has a detector to fall silent, and has been declared
