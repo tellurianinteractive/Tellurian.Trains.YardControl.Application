@@ -390,4 +390,61 @@
   <data name="RefusedRowOrColumnInUse" xml:space="preserve">
     <value>Darin ist mehr als durchgehendes Gleis</value>
   </data>
+  <data name="Route" xml:space="preserve">
+    <value>Fahrstraße {0}</value>
+  </data>
+  <data name="ToolRoute" xml:space="preserve">
+    <value>Fahrstraße</value>
+  </data>
+  <data name="HintRouteStart" xml:space="preserve">
+    <value>Klicke auf das Signal, an dem eine lange Fahrstraße beginnt.</value>
+  </data>
+  <data name="HintRouteNext" xml:space="preserve">
+    <value>Klicke auf das Signal, an dem sie endet, oder zuerst auf ein Signal unterwegs. Klicke zum Abschließen noch einmal auf das letzte oder drücke Esc.</value>
+  </data>
+  <data name="MissingRoutes" xml:space="preserve">
+    <value>Fehlende kurze Fahrstraßen hinzufügen ({0})…</value>
+  </data>
+  <data name="AddRoutesQuestion" xml:space="preserve">
+    <value>Diese Fahrstraßen zwischen benachbarten Signalen gleicher Richtung fehlen. Flankenschutz ist nicht enthalten; ergänze ihn danach, wo er nötig ist.</value>
+  </data>
+  <data name="AddRoutes" xml:space="preserve">
+    <value>{0} hinzufügen</value>
+  </data>
+  <data name="All" xml:space="preserve">
+    <value>Alle</value>
+  </data>
+  <data name="None" xml:space="preserve">
+    <value>Keine</value>
+  </data>
+  <data name="RoutesFromHere" xml:space="preserve">
+    <value>Fahrstraßen von hier</value>
+  </data>
+  <data name="RoutePoints" xml:space="preserve">
+    <value>Weichen</value>
+  </data>
+  <data name="RoutePointsExample" xml:space="preserve">
+    <value>1+,3-,x7+</value>
+  </data>
+  <data name="RoutePointsHelp" xml:space="preserve">
+    <value>+ ist gerade und - ist abzweigend. x kennzeichnet eine Weiche neben der Fahrstraße als Flankenschutz. Lass das Feld leer, damit die Weichen aus den Gleisen ermittelt werden.</value>
+  </data>
+  <data name="RouteSignals" xml:space="preserve">
+    <value>Signale</value>
+  </data>
+  <data name="RouteSignalsHelp" xml:space="preserve">
+    <value>Die Signale der Reihe nach, mit Punkt dazwischen. Von jedem zum nächsten muss es eine Fahrstraße geben.</value>
+  </data>
+  <data name="RouteSets" xml:space="preserve">
+    <value>Stellt {0}</value>
+  </data>
+  <data name="RefusedNoRoute" xml:space="preserve">
+    <value>Keine kurzen Fahrstraßen führen dorthin</value>
+  </data>
+  <data name="RefusedRouteExists" xml:space="preserve">
+    <value>Zwischen diesen Signalen gibt es schon eine Fahrstraße</value>
+  </data>
+  <data name="RefusedPointsContradict" xml:space="preserve">
+    <value>Die kurzen Fahrstraßen auf dem Weg brauchen dieselbe Weiche in verschiedenen Lagen</value>
+  </data>
 </root>

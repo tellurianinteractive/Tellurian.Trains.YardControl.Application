@@ -390,4 +390,61 @@
   <data name="RefusedRowOrColumnInUse" xml:space="preserve">
     <value>Det er mer i den enn spor som går rett gjennom</value>
   </data>
+  <data name="Route" xml:space="preserve">
+    <value>Rute {0}</value>
+  </data>
+  <data name="ToolRoute" xml:space="preserve">
+    <value>Rute</value>
+  </data>
+  <data name="HintRouteStart" xml:space="preserve">
+    <value>Klikk på signalet der en lang rute begynner.</value>
+  </data>
+  <data name="HintRouteNext" xml:space="preserve">
+    <value>Klikk på signalet der den slutter, eller først et signal på veien. Klikk på det siste igjen, eller trykk Esc, for å avslutte.</value>
+  </data>
+  <data name="MissingRoutes" xml:space="preserve">
+    <value>Legg til manglende korte ruter ({0})…</value>
+  </data>
+  <data name="AddRoutesQuestion" xml:space="preserve">
+    <value>Disse rutene mellom nabosignaler i samme retning mangler. Flankebeskyttelse er ikke med; legg den til etterpå der det trengs.</value>
+  </data>
+  <data name="AddRoutes" xml:space="preserve">
+    <value>Legg til {0}</value>
+  </data>
+  <data name="All" xml:space="preserve">
+    <value>Alle</value>
+  </data>
+  <data name="None" xml:space="preserve">
+    <value>Ingen</value>
+  </data>
+  <data name="RoutesFromHere" xml:space="preserve">
+    <value>Ruter herfra</value>
+  </data>
+  <data name="RoutePoints" xml:space="preserve">
+    <value>Sporveksler</value>
+  </data>
+  <data name="RoutePointsExample" xml:space="preserve">
+    <value>1+,3-,x7+</value>
+  </data>
+  <data name="RoutePointsHelp" xml:space="preserve">
+    <value>+ er rett og - er avvikende. x angir en sporveksel ved siden av ruten, som flankebeskyttelse. La feltet være tomt for å finne sporvekslene ut fra sporene.</value>
+  </data>
+  <data name="RouteSignals" xml:space="preserve">
+    <value>Signaler</value>
+  </data>
+  <data name="RouteSignalsHelp" xml:space="preserve">
+    <value>Signalene i rekkefølge, med punktum mellom. Det må finnes en rute fra hvert til det neste.</value>
+  </data>
+  <data name="RouteSets" xml:space="preserve">
+    <value>Legger {0}</value>
+  </data>
+  <data name="RefusedNoRoute" xml:space="preserve">
+    <value>Ingen korte ruter fører dit</value>
+  </data>
+  <data name="RefusedRouteExists" xml:space="preserve">
+    <value>Det finnes allerede en rute mellom disse signalene</value>
+  </data>
+  <data name="RefusedPointsContradict" xml:space="preserve">
+    <value>De korte rutene på veien krever samme sporveksel i ulike stillinger</value>
+  </data>
 </root>

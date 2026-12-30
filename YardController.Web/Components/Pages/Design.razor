@@ -1,6 +1,8 @@
 @page "/{Station}/design"
 @rendermode InteractiveServer
+@using System.Globalization
 @using Tellurian.Trains.YardController.Model
+@using Tellurian.Trains.YardController.Model.Control
 @using YardController.Web.Components.Design
 @using YardController.Web.Resources
 @using YardController.Web.Services
@@ -24,7 +26,7 @@
                     <button class="@(tool == _tool ? "chosen" : "")" aria-pressed="@(tool == _tool ? "true" : "false")" @onclick="() => Choose(tool)">@DesignMessages.ToolName(tool)</button>
                 }
             </div>
-            <button @onclick="Undo" disabled="@(!Session.CanUndo && _corners.Count == 0)">@DesignMessages.Undo</button>
+            <button @onclick="Undo" disabled="@(!Session.CanUndo && _corners.Count == 0 && _chain.Count == 0)">@DesignMessages.Undo</button>
             <button @onclick="Redo" disabled="@(!Session.CanRedo)">@DesignMessages.Redo</button>
             <button class="primary" @onclick="() => ApplyAsync(false)" disabled="@(!Session.HasChanges || _isApplying)">@DesignMessages.Apply</button>
             <button @onclick="() => _question = Question.Discard" disabled="@(!Session.HasChanges)">@DesignMessages.Discard</button>
@@ -62,6 +64,21 @@
                 {
                     <button @onclick="FinishDrawing">@DesignMessages.Finish</button>
                 }
+                @if (_tool == DesignTool.Route)
+                {
+                    @if (_chain.Count > 0)
+                    {
+                        <strong>@string.Join(" → ", _chain)</strong>
+                    }
+                    @if (_chain.Count > 1)
+                    {
+                        <button @onclick="FinishDrawing">@DesignMessages.Finish</button>
+                    }
+                    else if (Session.MissingRoutes.Count > 0)
+                    {
+                        <button @onclick="AskToAddRoutes">@DesignMessages.With(DesignMessages.MissingRoutes, Session.MissingRoutes.Count)</button>
+                    }
+                }
             </div>
         }
         @if (_refusal is { } refusal)
@@ -76,9 +93,9 @@
         <main>
             <div class="diagram" tabindex="0" @onkeydown="OnKey" @onclick="() => Select(null)">
                 <DesignView Session="Session" Pointer="@_pointer" Marked="@_marked" OnPick="OnPick"
-                            IsDrawing="@IsDrawing" Corners="@_corners" OnPlace="Place" />
+                            IsDrawing="@IsDrawing" Corners="@_corners" Chain="@_chain" OnPlace="Place" />
             </div>
-            <DesignProperties Session="Session" OnChanged="OnChanged" />
+            <DesignProperties Session="Session" OnChanged="OnChanged" OnSelect="Select" OnDelete="AskToDelete" />
         </main>
 
         <section class="problems">
@@ -171,6 +188,25 @@
                     }
                     <button class="danger" @onclick="() => Do(_insert)">@DesignMessages.DoAnyway</button>
                     break;
+                case Question.AddRoutes:
+                    <p>@DesignMessages.AddRoutesQuestion</p>
+                    <p>
+                        <button @onclick="() => _routesToAdd = [.. Session.MissingRoutes]">@DesignMessages.All</button>
+                        <button @onclick="() => _routesToAdd = []">@DesignMessages.None</button>
+                    </p>
+                    <ul>
+                        @foreach (var route in Session.MissingRoutes)
+                        {
+                            <li @key="route">
+                                <label>
+                                    <input type="checkbox" checked="@_routesToAdd.Contains(route)" @onchange="args => Choose(route, args.Value is true)" />
+                                    <code>@UnifiedStationWriter.FormatRoute(route)</code>
+                                </label>
+                            </li>
+                        }
+                    </ul>
+                    <button class="primary" disabled="@(_routesToAdd.Count == 0)" @onclick="AddRoutes">@DesignMessages.With(DesignMessages.AddRoutes, _routesToAdd.Count)</button>
+                    break;
                 case Question.Delete when _toDelete is { } item:
                     <p><strong>@Session.NameOf(item)</strong></p>
                     <p>@DesignMessages.ReferredToBy</p>
@@ -208,7 +244,7 @@ else if (_isOpened)
 }
 
 @code {
-    private enum Question { None, Discard, Leave, Delete, Insert }
+    private enum Question { None, Discard, Leave, Delete, Insert, AddRoutes }
 
     private readonly CoordinatePointer _pointer = new();
     private string _station = "";
@@ -224,6 +260,8 @@ else if (_isOpened)
     private RouteEffects? _effects;
     private Func<StationEditRefusal?> _insert = () => null;
     private IReadOnlyList<GridCoordinate> _corners = [];
+    private IReadOnlyList<int> _chain = [];
+    private HashSet<TrainRouteCommand> _routesToAdd = [];
     private DesignPick? _menu;
     private GridCoordinate? _marked;
     private StationApplyOutcome? _outcome;
@@ -246,7 +284,7 @@ else if (_isOpened)
         _isOpened = true;
     }
 
-    private bool IsDrawing => _tool != DesignTool.Select || _toMove is not null;
+    private bool IsDrawing => _tool is not (DesignTool.Select or DesignTool.Route) || _toMove is not null;
 
     /// <summary>What a click will do next.</summary>
     private string? Hint => _toMove is not null ? DesignMessages.HintMoveTo : _tool switch
@@ -255,6 +293,7 @@ else if (_isOpened)
         DesignTool.Point => DesignMessages.HintPoint,
         DesignTool.Signal => DesignMessages.HintSignal,
         DesignTool.Label => _corners.Count == 0 ? DesignMessages.HintLabelStart : DesignMessages.HintLabelEnd,
+        DesignTool.Route => _chain.Count == 0 ? DesignMessages.HintRouteStart : DesignMessages.HintRouteNext,
         DesignTool.Move => _corners.Count == 0 ? DesignMessages.HintMoveFrom : DesignMessages.HintMoveTo,
         _ => null
     };
@@ -313,10 +352,40 @@ else if (_isOpened)
     private void FinishDrawing()
     {
         var corners = _corners;
+        var chain = _chain;
         _corners = [];
+        _chain = [];
         _toMove = null;
         if (_tool == DesignTool.Track && corners.Count > 1) Do(() => Session.DrawTrack(corners));
+        if (_tool == DesignTool.Route && chain.Count > 1) Do(() => Session.AddLongRoute(chain));
     }
+
+    /// <summary>Carries the route being put together on to a signal. The last one once more finishes it.</summary>
+    private void AddToChain(SignalItem signal)
+    {
+        if (_chain.Count > 1 && _chain[^1].ToString(CultureInfo.InvariantCulture) == signal.Name)
+        {
+            FinishDrawing();
+            return;
+        }
+        Select(null);
+        OnChanged();
+        _refusal = Session.Extend(_chain, signal.Name, out _chain);
+    }
+
+    private void AskToAddRoutes()
+    {
+        _routesToAdd = [.. Session.MissingRoutes];
+        _question = Question.AddRoutes;
+    }
+
+    private void Choose(TrainRouteCommand route, bool isChosen)
+    {
+        if (isChosen) _routesToAdd.Add(route);
+        else _routesToAdd.Remove(route);
+    }
+
+    private void AddRoutes() => Do(() => Session.AddShortRoutes([.. Session.MissingRoutes.Where(_routesToAdd.Contains)]));
 
     private void StartMoving(DesignItem item)
     {
@@ -361,6 +430,11 @@ else if (_isOpened)
             _corners = [.. _corners.SkipLast(1)];
             return;
         }
+        if (_chain.Count > 0)
+        {
+            _chain = [.. _chain.SkipLast(1)];
+            return;
+        }
         Session.Undo();
         OnChanged();
     }
@@ -373,6 +447,11 @@ else if (_isOpened)
 
     private void OnPick(DesignPick pick)
     {
+        if (_tool == DesignTool.Route && !pick.WantsMenu)
+        {
+            if (pick.Items is [SignalItem signal, ..]) AddToChain(signal);
+            return;
+        }
         if (pick.WantsMenu || pick.Items is [StretchItem, _, ..])
         {
             // Which of the stretches over a track is meant cannot be guessed, so a click asks too.
@@ -448,7 +527,7 @@ else if (_isOpened)
             case "Z" when isCommand:
                 Undo();
                 break;
-            case "ESCAPE" when _corners.Count > 0 || _toMove is not null:
+            case "ESCAPE" when _corners.Count > 0 || _chain.Count > 0 || _toMove is not null:
                 FinishDrawing();
                 break;
             case "ESCAPE":
@@ -480,6 +559,7 @@ else if (_isOpened)
     {
         _question = Question.None;
         _corners = [];
+        _chain = [];
         _toMove = null;
         OnChanged();
         await Session.OpenAsync(_station);

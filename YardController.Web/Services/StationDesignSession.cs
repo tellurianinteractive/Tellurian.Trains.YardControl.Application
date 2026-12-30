@@ -125,6 +125,7 @@ public sealed partial class StationDesignSession(IStationFileStore store)
         .Concat(station.OccupancySections.Where(section => LineNumberOf(section) == lineNumber).Select(section => new StretchItem(section.Number)))
         .Concat(station.Topology.Labels.Where(label => LineNumberOf(label) == lineNumber).Select(_ => new LabelItem(lineNumber)))
         .Concat(station.Topology.Platforms.Where(platform => LineNumberOf(platform) == lineNumber).Select(_ => new PlatformItem(lineNumber)))
+        .Concat(station.TrainRoutes.Where(route => LineNumberOf(route) == lineNumber).Select(route => new RouteItem(route.FromSignal, route.ToSignal)))
         .FirstOrDefault();
 
     /// <summary>The signals and points standing at a coordinate.</summary>
@@ -238,16 +239,17 @@ public sealed partial class StationDesignSession(IStationFileStore store)
         {
             Direction = definition.Direction == DivergeDirection.Forward ? DivergeDirection.Backward : DivergeDirection.Forward
         }),
-        StretchItem or LabelItem or PlatformItem => null
+        StretchItem or LabelItem or PlatformItem or RouteItem => null
     };
 
-    /// <summary>The lines of the file that name a signal or point other than to declare it.</summary>
+    /// <summary>The lines of the file that name a signal, point or route other than to declare it.</summary>
     public IReadOnlyList<(int Number, string Text)> ReferencesTo(DesignItem item)
     {
         var lines = item switch
         {
             SignalItem signal => Document.LinesReferringToSignal(signal.Name),
             PointItem point => Document.LinesReferringToPoint(NumberOf(point.Label)),
+            RouteItem route => Document.LinesReferringToRoute(route.FromSignal, route.ToSignal),
             StretchItem or LabelItem or PlatformItem => []
         };
         return [.. lines.Select(number => (number, Document.LineAt(number)))];
@@ -309,7 +311,8 @@ public sealed partial class StationDesignSession(IStationFileStore store)
         PointItem point => station.Topology.Points.FirstOrDefault(definition => definition.Label == point.Label),
         StretchItem stretch => station.OccupancySections.FirstOrDefault(section => section.Number == stretch.Number),
         LabelItem label => station.Topology.Labels.FirstOrDefault(definition => reading.LineNumberOf(definition) == label.LineNumber),
-        PlatformItem platform => station.Topology.Platforms.FirstOrDefault(definition => reading.LineNumberOf(definition) == platform.LineNumber)
+        PlatformItem platform => station.Topology.Platforms.FirstOrDefault(definition => reading.LineNumberOf(definition) == platform.LineNumber),
+        RouteItem route => station.TrainRoutes.FirstOrDefault(command => command.FromSignal == route.FromSignal && command.ToSignal == route.ToSignal)
     };
 
     private void KeepSelectionIfFound() => Select(Selected);

@@ -238,7 +238,7 @@ specification says which stages are built.
 - `StationDesignSession` (scoped) is the draft of one page. All edits go through its `Change()`, which
   reads the edited file back and refuses a change that does not say what was asked for. It returns a
   `StationEditRefusal`, or null when the change was made.
-- `DesignItem` is a closed set of keys naming what is selected (signal, point, stretch, label, platform),
+- `DesignItem` is a closed set of keys naming what is selected (signal, point, stretch, label, platform, route),
   never the object itself, since every edit reads the station anew.
 - `StationFileStore` (singleton) writes a file only when it is what the draft was made from, the station
   has no route set or queued and no shunting area released, and the text would load. It keeps the ten
@@ -250,14 +250,19 @@ specification says which stages are built.
   meets, since that is what a long link means in the file. A row is always filled in, so it joins.
 - `YardTopology.SuggestPointAt()` finds the point three tracks make. Which one is straight where a level track
   leaves a slanting one differs between stations, so it does as the station's other points do.
+- Routes are in `StationDesignRoutes.cs` and `StationDocumentRoutes.cs`. A short route names its points, a long one
+  (`TrainRouteCommand.IsComposite`) only the signals of the short ones it chains. `MissingShortRoutes()` tries the
+  ways of `DeriveAdjacentRoutes()` by reading the station with them added, since couplings and crossings are
+  applied at reading; the shortest way is often one the coupled points rule out (Munkeröd's 22-34). Short
+  routes are added before the first long one, which can only name routes declared before it.
 - After Apply the session reads the file again, because loading a station without `[OccupancySections]`
-  writes them into it.
+  or `[Routes]` writes them into it.
 - `YardGeometry` and the components `YardGrid`, `PlatformLayer`, `TracksAtRest`, `GapLayer` and
   `LabelLayer` draw the yard for both `YardView` and `DesignView`. A change there shows in both.
 
 ### Route Auto-Derivation
 
-`FindRoutePath()` uses edge-based Dijkstra weighted by Euclidean distance. It never turns 90 degrees or more from one link to the next; how steep a lesser turn is drawn does not matter. A coordinate with four links and no point is a plain crossing, where it only goes on along the opposite link, in line or not (Munkeröd's 5.8 and Öxnered's vertical tracks in columns 35 and 36), whether or not the crossing is declared in `[Points]`; with a point it is a single or double slip, and the points decide. `DeriveRoutePoints()` computes point positions based on which arm (straight vs diverging) appears in the path. Routes in `[Routes]` can be fully manual, fully auto-derived (no colon after signal pair), or mixed (explicit flank `x`-prefixed points + auto-derived on-route points). An auto-derived route (`TrainRouteCommand.IsDerived`) also finds its `IntermediateSignals` through `DeriveIntermediateSignals()`: every signal along the path facing the way the route runs, except buffer stops and information points. A manual route has none — name them with a composite route.
+`FindRoutePath()` uses edge-based Dijkstra weighted by Euclidean distance. A point given a position closes its other arm both to a route leaving the switch and to one coming in over it. It never turns 90 degrees or more from one link to the next; how steep a lesser turn is drawn does not matter. A coordinate with four links and no point is a plain crossing, where it only goes on along the opposite link, in line or not (Munkeröd's 5.8 and Öxnered's vertical tracks in columns 35 and 36), whether or not the crossing is declared in `[Points]`; with a point it is a single or double slip, and the points decide. `DeriveRoutePoints()` computes point positions based on which arm (straight vs diverging) appears in the path. Routes in `[Routes]` can be fully manual, fully auto-derived (no colon after signal pair), or mixed (explicit flank `x`-prefixed points + auto-derived on-route points). An auto-derived route (`TrainRouteCommand.IsDerived`) also finds its `IntermediateSignals` through `DeriveIntermediateSignals()`: every signal along the path facing the way the route runs, except buffer stops and information points. A manual route has none — name them with a composite route.
 
 ### TrainRouteState Lifecycle
 

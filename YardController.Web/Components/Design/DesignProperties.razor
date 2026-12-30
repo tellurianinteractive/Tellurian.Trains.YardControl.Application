@@ -35,6 +35,16 @@
                     </label>
                     <DesignField Label="@DesignMessages.Address" Value="@Text(hardware?.Address)" OnCommit="text => Session.ChangeSignalAddresses(signal.Name, text, Text(hardware?.FeedbackAddress))" OnCommitted="OnChanged" />
                     <DesignField Label="@DesignMessages.FeedbackAddress" Value="@Text(hardware?.FeedbackAddress)" OnCommit="text => Session.ChangeSignalAddresses(signal.Name, Text(hardware?.Address), text)" OnCommitted="OnChanged" />
+                    @if (Session.RoutesFrom(signal.Name) is { Count: > 0 } routes)
+                    {
+                        <h3>@DesignMessages.RoutesFromHere</h3>
+                        <div class="routes">
+                            @foreach (var route in routes)
+                            {
+                                <button @onclick="() => OnSelect.InvokeAsync(route)">@route.FromSignal–@route.ToSignal</button>
+                            }
+                        </div>
+                    }
                     break;
 
                 case PointItem pointItem when Session.FindPoint(pointItem.Label) is { } point:
@@ -81,6 +91,17 @@
                     <DesignField Label="@DesignMessages.LabelText" Value="@label.Text" OnCommit="text => Session.ChangeLabel(labelItem.LineNumber, text)" OnCommitted="OnChanged" />
                     break;
 
+                case RouteItem routeItem when Session.FindRoute(routeItem) is { } route:
+                    <DesignField Label="@(route.IsComposite ? DesignMessages.RouteSignals : DesignMessages.RoutePoints)" Example="@DesignMessages.RoutePointsExample"
+                                 Value="@Session.ContentOf(route)" OnCommit="text => Session.ChangeRoute(routeItem, text)" OnCommitted="OnChanged" />
+                    <p class="hint">@(route.IsComposite ? DesignMessages.RouteSignalsHelp : DesignMessages.RoutePointsHelp)</p>
+                    @if (route.IsComposite || route.IsDerived)
+                    {
+                        <p class="hint">@DesignMessages.With(DesignMessages.RouteSets, UnifiedStationWriter.FormatRoutePoints(route.PointCommands))</p>
+                    }
+                    <button class="danger" @onclick="() => OnDelete.InvokeAsync(routeItem)">@DesignMessages.Delete</button>
+                    break;
+
                 case PlatformItem platformItem when Session.FindPlatform(platformItem.LineNumber) is { } platform:
                     <label class="field">
                         <span>@DesignMessages.Side</span>
@@ -116,6 +137,12 @@
 
     [Parameter]
     public EventCallback OnChanged { get; set; }
+
+    [Parameter]
+    public EventCallback<DesignItem> OnSelect { get; set; }
+
+    [Parameter]
+    public EventCallback<DesignItem> OnDelete { get; set; }
 
     protected override void OnParametersSet() => _refusal = null;
 

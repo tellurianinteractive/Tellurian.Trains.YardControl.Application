@@ -143,6 +143,28 @@ public sealed class StationFileStoreTests
         Assert.HasCount(13, yard.Backups);
     }
 
+    [TestMethod]
+    [DataRow("", true)]
+    [DataRow("\n[Routes]", false)]
+    public async Task AStationWithoutASectionForRoutesGetsThem(string section, bool isDeduced)
+    {
+        var text = $"Testby\n[Tracks]\n2.0-2.10\n[Signals]\n2.2:21>:u\n2.8:31>:u\n[OccupancySections]{section}";
+        using var yard = await TestYard.CreateAsync(text);
+
+        var routes = yard.Data.GetStationData(Station)!.TrainRoutes;
+
+        Assert.HasCount(isDeduced ? 1 : 0, routes);
+        if (isDeduced)
+        {
+            Assert.StartsWith(text, yard.FileText);
+            Assert.EndsWith("\n21-31\n", yard.FileText);
+        }
+        else
+        {
+            Assert.AreEqual(text, yard.FileText);
+        }
+    }
+
     private static void AssertUntouched(TestYard yard)
     {
         Assert.AreEqual(Original, yard.FileText);

@@ -61,3 +61,33 @@ h2 {
     overflow-wrap: anywhere;
     white-space: pre-wrap;
 }
+
+h3 {
+    margin: 14px 0 6px;
+    font-size: 0.95rem;
+    color: #fff;
+}
+
+.routes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+button {
+    padding: 4px 10px;
+    background: #333;
+    color: #ddd;
+    border: 1px solid #555;
+    border-radius: 4px;
+    font: inherit;
+    cursor: pointer;
+}
+
+button:hover {
+    background: #444;
+}
+
+button.danger {
+    color: #ff9090;
+}

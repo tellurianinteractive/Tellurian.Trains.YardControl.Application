@@ -24,5 +24,11 @@ public enum StationEditRefusal
     /// <summary>The text is not in the notation of the station file.</summary>
     NotUnderstood,
     /// <summary>What is asked for only means something with an address.</summary>
-    AddressNeeded
+    AddressNeeded,
+    /// <summary>No chain of short routes leads from one signal to the other.</summary>
+    NoRoute,
+    /// <summary>There is a route between the two signals already.</summary>
+    RouteExists,
+    /// <summary>The short routes of a chain need the same point in different positions.</summary>
+    PointsContradict
 }

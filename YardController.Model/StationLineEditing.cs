@@ -259,6 +259,28 @@ internal static partial class StationLineEditing
         return (address[..end], address[end..]);
     }
 
+    /// <summary>Whether a line of a route chains shorter routes together: <c>21-35:21.31.35</c>.</summary>
+    public static bool IsCompositeRoute(string line) => IsComposite(SplitRoute(SplitAtAddress(StationSection.Routes, line).Declaration).Payload);
+
+    /// <summary>What a route is made up of, as written: its points, or the signals of a chain.</summary>
+    public static string RouteContent(string line) => SplitRoute(SplitAtAddress(StationSection.Routes, line).Declaration).Payload.TrimStart(':').Trim();
+
+    public static string WithRouteContent(string line, string content)
+    {
+        var (declaration, address) = SplitAtAddress(StationSection.Routes, line);
+        var signals = SplitRoute(declaration).Signals.Trim();
+        var gap = address.Length > 0 ? "  " : "";
+        return $"{signals}{(content.Length > 0 ? ":" : "")}{content}{gap}{address}";
+    }
+
+    /// <summary>Whether a line chains the route between two signals together with others.</summary>
+    public static bool IsChainOver(string line, int fromSignal, int toSignal)
+    {
+        if (!IsCompositeRoute(line)) return false;
+        var signals = RouteContent(line).Split('.', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(ToNumber).ToList();
+        return signals.Zip(signals.Skip(1)).Contains((fromSignal, toSignal));
+    }
+
     private static (string Signals, string Payload) SplitRoute(string declaration)
     {
         var colon = declaration.IndexOf(':', StringComparison.Ordinal);

@@ -28,6 +28,9 @@ public record TrainRouteCommand(int FromSignal, int ToSignal, TrainRouteState St
     /// </summary>
     public bool IsDerived { get; init; }
 
+    /// <summary>Whether the route is declared as a chain of shorter ones, whose points it takes over.</summary>
+    public bool IsComposite { get; init; }
+
     /// <summary>
     /// Gets points that are part of the physical route.
     /// </summary>

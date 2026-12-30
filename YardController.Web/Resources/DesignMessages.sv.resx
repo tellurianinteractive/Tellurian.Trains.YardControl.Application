@@ -390,4 +390,61 @@
   <data name="RefusedRowOrColumnInUse" xml:space="preserve">
     <value>Där finns mer än spår som går rakt igenom</value>
   </data>
+  <data name="Route" xml:space="preserve">
+    <value>Väg {0}</value>
+  </data>
+  <data name="ToolRoute" xml:space="preserve">
+    <value>Väg</value>
+  </data>
+  <data name="HintRouteStart" xml:space="preserve">
+    <value>Klicka på signalen där en lång väg börjar.</value>
+  </data>
+  <data name="HintRouteNext" xml:space="preserve">
+    <value>Klicka på signalen där den slutar, eller först en signal på vägen. Klicka på den sista igen, eller tryck Esc, för att avsluta.</value>
+  </data>
+  <data name="MissingRoutes" xml:space="preserve">
+    <value>Lägg till korta vägar som saknas ({0})…</value>
+  </data>
+  <data name="AddRoutesQuestion" xml:space="preserve">
+    <value>Dessa vägar mellan närliggande signaler åt samma håll saknas. Skyddsväxlar ingår inte; lägg till dem efteråt där det behövs.</value>
+  </data>
+  <data name="AddRoutes" xml:space="preserve">
+    <value>Lägg till {0}</value>
+  </data>
+  <data name="All" xml:space="preserve">
+    <value>Alla</value>
+  </data>
+  <data name="None" xml:space="preserve">
+    <value>Inga</value>
+  </data>
+  <data name="RoutesFromHere" xml:space="preserve">
+    <value>Vägar härifrån</value>
+  </data>
+  <data name="RoutePoints" xml:space="preserve">
+    <value>Växlar</value>
+  </data>
+  <data name="RoutePointsExample" xml:space="preserve">
+    <value>1+,3-,x7+</value>
+  </data>
+  <data name="RoutePointsHelp" xml:space="preserve">
+    <value>+ är rakt och - är avvikande. x anger en växel vid sidan av vägen, som skyddsväxel. Lämna tomt för att växlarna ska hittas från spåren.</value>
+  </data>
+  <data name="RouteSignals" xml:space="preserve">
+    <value>Signaler</value>
+  </data>
+  <data name="RouteSignalsHelp" xml:space="preserve">
+    <value>Signalerna i ordning, med punkt emellan. Det måste finnas en väg från var och en till nästa.</value>
+  </data>
+  <data name="RouteSets" xml:space="preserve">
+    <value>Lägger {0}</value>
+  </data>
+  <data name="RefusedNoRoute" xml:space="preserve">
+    <value>Inga korta vägar leder dit</value>
+  </data>
+  <data name="RefusedRouteExists" xml:space="preserve">
+    <value>Det finns redan en väg mellan dessa signaler</value>
+  </data>
+  <data name="RefusedPointsContradict" xml:space="preserve">
+    <value>De korta vägarna dit kräver samma växel i olika lägen</value>
+  </data>
 </root>

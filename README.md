@@ -510,6 +510,8 @@ Comments start with a single quote (`'`). Section names are case-insensitive.
 
 **Route auto-derivation:** When a route line contains only signal numbers (e.g., `21-31` without a colon), the application uses the topology graph to find the shortest path between the signals and automatically determines which points need to be set to straight or diverging. You can also specify only flank protection points (prefixed with `x`) and let the on-route points be auto-derived.
 
+**Short and long routes:** A short route runs from one signal to the next one facing the same way and names its points. A long route (`21-35:21.31.35`) is a chain of short ones and names only the signals, so a correction to a short route reaches every long route it is part of. When a station file has no `[Routes]` section at all, the application deduces the short routes and writes them to the file. Signals facing the other way are passed, a buffer stop can end a route but not start one, and track in parentheses gets no routes. Where there are several ways between two signals, the route takes the shortest one that the coupled points allow. Flank protection (`x`) is not deduced, so add it where it is needed. A file that already has the section, even an empty one, is left alone.
+
 **Point feedback addresses:** A point normally reports its position on the same address as its motor. Where a separate address reports it, write that address after the motor address with a semicolon: `@801;901`. The two are paired one by one, so each half of a paired point, and each address in a group, can have its own: `@840a;940,843b;-943` or `@(830a;930,-836b)+(830a;930,-836b,835)-`. See [Position Feedback](#position-feedback) for what it changes. For a decoder that reports each end position on an address of its own, such as Möllehem's, write both with their signs, `@14;1000+1001-` or `@14;1000-1001+`, or only the first: `@14;1000` means `@14;1000+1001-`.
 
 **Slave clauses (point coupling):** Single-slip switches (and similar arrangements where two configured points are mechanically coupled) can declare that setting one position automatically sets another point. Append one or more whitespace-separated `&<masterPos>:<slave><slavePos>[,<slave><slavePos>...]` clauses after the address spec. For example, `&-:8-` on point `10` means *"when 10 is set to diverging, also set 8 to diverging"*. The cascade applies both to direct keypad commands and to routes that include the master point. If a route or a keypad command would force a single point to two different positions (its own master plus a contradictory slave), it is rejected at load or input time.
@@ -549,11 +551,14 @@ To draw, choose a tool at the top:
 - **Point**: click where three tracks meet. Direction and diverging track are suggested, and a crossover gets both its points at once.
 - **Signal**: click a place on a track. At the end of a track you get a buffer stop.
 - **Text**: click where it begins and where it ends.
+- **Route**: click the signal where a long route begins and then the one where it ends. It is made up of the short routes between them, as few as possible. To have it run another way, click a signal on that way first. Click the last signal again to finish.
 - **Move**: click a place and then where it is to go. Everything there goes with it. To move only a signal or a text, right-click it.
 
 Right-click the empty grid to insert or delete a row or column. You are told first if that affects any routes. Track leaves the station only at column 0 and at the last column, which is marked with a dashed line.
 
-Platforms, crossings, slips, detection stretches, routes and shunting areas are still written in the text file. Anyone on your network can use the design page, so switch `AllowDesign` off during a meeting.
+With the **Route** tool chosen, **Add missing short routes** lists the routes between adjacent signals that the station does not have yet, for you to choose from. Click a signal with the **Select** tool to see the routes from it, and one of those to see its track and to change its points, add flank protection or delete it.
+
+Platforms, crossings, slips, detection stretches and shunting areas are still written in the text file. Anyone on your network can use the design page, so switch `AllowDesign` off during a meeting.
 
 ## Translations
 

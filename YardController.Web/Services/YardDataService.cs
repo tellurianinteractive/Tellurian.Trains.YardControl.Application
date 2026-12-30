@@ -230,7 +230,7 @@ public sealed partial class YardDataService : IYardDataService, IDisposable
                     var fault = reading.Diagnostics[^1];
                     throw new FormatException(fault.LineNumber is { } line ? $"Line {line}: {fault.Message}" : fault.Message);
                 }
-                data = await DeriveOccupancySectionsIfMissingAsync(stationName, filePath, content, data);
+                data = await DeriveMissingSectionsAsync(stationName, filePath, content, data);
                 occupancySections = data.OccupancySections;
                 topology = data.Topology;
                 points = data.Points;
@@ -305,39 +305,41 @@ public sealed partial class YardDataService : IYardDataService, IDisposable
 
     /// <summary>
     /// Gives a station file that has never had an [OccupancySections] section a first set of
-    /// detection stretches, deduced from the signal and yard edge coordinates, and writes them
-    /// back so the author can add feedback addresses to them. A file that already declares the
-    /// section — even an empty one — is left alone: an empty section says the station has no
-    /// detection, which is an answer, not a gap to fill.
+    /// detection stretches, and one that has never had a [Routes] section the routes between
+    /// adjacent signals, and writes them back so the author can go on from them. A file that
+    /// already declares a section — even an empty one — is left alone: an empty section says the
+    /// station has no detection, or no routes, which is an answer, not a gap to fill.
     /// </summary>
-    private async Task<UnifiedStationData> DeriveOccupancySectionsIfMissingAsync(
+    private async Task<UnifiedStationData> DeriveMissingSectionsAsync(
         string stationName,
         string filePath,
         string content,
         UnifiedStationData data)
     {
-        if (UnifiedStationWriter.ContainsOccupancySections(content)) return data;
+        var sections = UnifiedStationWriter.ContainsOccupancySections(content) ? [] : data.Topology.DeriveOccupancySections();
+        var routes = UnifiedStationWriter.ContainsRoutes(content) ? [] : new StationDocument(content).MissingShortRoutes();
+        if (sections.Count == 0 && routes.Count == 0) return data;
 
-        var derived = data.Topology.DeriveOccupancySections();
-        if (derived.Count == 0) return data;
+        var completed = UnifiedStationWriter.InsertOccupancySections(content, sections);
+        if (routes.Count > 0) completed = new StationDocument(completed).AddDerivedRoutes(routes).Text;
 
         try
         {
-            await File.WriteAllTextAsync(filePath, UnifiedStationWriter.InsertOccupancySections(content, derived));
+            await File.WriteAllTextAsync(filePath, completed);
             // The write is our own, so keep the file watcher from treating it as an edit.
             _lastReloadByStation[stationName] = DateTime.Now;
-            LogOccupancySectionsDerived(derived.Count, stationName, filePath);
+            LogSectionsDerived(sections.Count, routes.Count, stationName, filePath);
         }
         catch (IOException ex)
         {
-            LogOccupancySectionsNotWritten(ex, filePath);
+            LogSectionsNotWritten(ex, filePath);
         }
         catch (UnauthorizedAccessException ex)
         {
-            LogOccupancySectionsNotWritten(ex, filePath);
+            LogSectionsNotWritten(ex, filePath);
         }
 
-        return data with { OccupancySections = derived };
+        return _unifiedParser.Read(completed).Data ?? data;
     }
 
     private ValidationResult ValidateConsistency(YardTopology topology, IReadOnlyList<Point> points, IReadOnlyList<TrainRouteCommand> trainRoutes)
@@ -409,11 +411,11 @@ public sealed partial class YardDataService : IYardDataService, IDisposable
     [LoggerMessage(Level = LogLevel.Error, Message = "Failed to load station from {Path}")]
     private partial void LogStationLoadFailed(Exception exception, string path);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Deduced {Count} occupancy sections for station '{Station}' and wrote them to {Path}")]
-    private partial void LogOccupancySectionsDerived(int count, string station, string path);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Deduced {Sections} detection stretches and {Routes} routes for station '{Station}' and wrote them to {Path}")]
+    private partial void LogSectionsDerived(int sections, int routes, string station, string path);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not write deduced occupancy sections to {Path}")]
-    private partial void LogOccupancySectionsNotWritten(Exception exception, string path);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not write deduced detection stretches and routes to {Path}")]
+    private partial void LogSectionsNotWritten(Exception exception, string path);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Route {From}-{To}: on-route point {Point} not in topology")]
     private partial void LogRoutePointNotInTopology(int from, int to, int point);

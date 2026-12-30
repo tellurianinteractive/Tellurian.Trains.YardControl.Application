@@ -1,3 +1,4 @@
+@using System.Globalization
 @using Tellurian.Trains.YardController.Model
 @using Tellurian.Trains.YardController.Model.Control
 @using YardController.Web.Services
@@ -10,7 +11,7 @@
     <PlatformLayer Geometry="@Geometry" />
     <g id="tracks" stroke-width="@TrackThickness" fill="none" stroke-linecap="round">
         <TracksAtRest Geometry="@Geometry" />
-        @foreach (var link in SelectedLinks)
+        @foreach (var link in Chain.Count > 0 ? Session.LinksAlong(Chain) : Session.SelectedLinks)
         {
             var (x1, y1) = Geometry.ToPixel(link.FromNode.Coordinate);
             var (x2, y2) = Geometry.ToPixel(link.ToNode.Coordinate);
@@ -145,6 +146,10 @@
     [Parameter]
     public IReadOnlyList<GridCoordinate> Corners { get; set; } = [];
 
+    /// <summary>The signals clicked so far, and those between them, of a route being put together.</summary>
+    [Parameter]
+    public IReadOnlyList<int> Chain { get; set; } = [];
+
     [Parameter]
     public EventCallback<GridCoordinate> OnPlace { get; set; }
 
@@ -158,10 +163,8 @@
     private Task PickPlace((GridCoordinate Coordinate, MouseEventArgs Args) place) =>
         OnPick.InvokeAsync(new DesignPick([], place.Args.ClientX, place.Args.ClientY, true, Empty: place.Coordinate));
 
-    private IReadOnlyList<TrackLink> SelectedLinks =>
-        Session.Selected is StretchItem stretch && Session.StretchTracks.TryGetValue(stretch.Number, out var track) ? track.Links : [];
-
-    private bool IsSelected(DesignItem item) => Session.Selected == item;
+    private bool IsSelected(DesignItem item) => Session.Selected == item
+        || (item is SignalItem signal && Chain.Any(number => number.ToString(CultureInfo.InvariantCulture) == signal.Name));
 
     /// <summary>The item pointed at, and whatever else stands at the same coordinate.</summary>
     private IReadOnlyList<DesignItem> With(DesignItem item, GridCoordinate coordinate) =>

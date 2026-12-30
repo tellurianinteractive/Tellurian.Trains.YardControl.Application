@@ -97,6 +97,21 @@ internal static class DesignMessages
     internal static string RoutesRerouted => Text();
     internal static string DoAnyway => Text();
     internal static string LostExit => Text();
+    internal static string Route => Text();
+    internal static string HintRouteStart => Text();
+    internal static string HintRouteNext => Text();
+    internal static string MissingRoutes => Text();
+    internal static string AddRoutesQuestion => Text();
+    internal static string AddRoutes => Text();
+    internal static string All => Text();
+    internal static string None => Text();
+    internal static string RoutesFromHere => Text();
+    internal static string RoutePoints => Text();
+    internal static string RoutePointsExample => Text();
+    internal static string RoutePointsHelp => Text();
+    internal static string RouteSignals => Text();
+    internal static string RouteSignalsHelp => Text();
+    internal static string RouteSets => Text();
 
     internal static string ToolName(DesignTool tool) => Text($"Tool{tool}");
 

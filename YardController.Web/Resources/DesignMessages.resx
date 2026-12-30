@@ -390,4 +390,61 @@
   <data name="RefusedRowOrColumnInUse" xml:space="preserve">
     <value>There is more in it than track running straight through</value>
   </data>
+  <data name="Route" xml:space="preserve">
+    <value>Route {0}</value>
+  </data>
+  <data name="ToolRoute" xml:space="preserve">
+    <value>Route</value>
+  </data>
+  <data name="HintRouteStart" xml:space="preserve">
+    <value>Click the signal where a long route begins.</value>
+  </data>
+  <data name="HintRouteNext" xml:space="preserve">
+    <value>Click the signal where it ends, or first a signal on the way. Click the last one again, or press Esc, to finish.</value>
+  </data>
+  <data name="MissingRoutes" xml:space="preserve">
+    <value>Add missing short routes ({0})…</value>
+  </data>
+  <data name="AddRoutesQuestion" xml:space="preserve">
+    <value>These routes between adjacent signals facing the same way are missing. Flank protection is not included; add it afterwards where it is needed.</value>
+  </data>
+  <data name="AddRoutes" xml:space="preserve">
+    <value>Add {0}</value>
+  </data>
+  <data name="All" xml:space="preserve">
+    <value>All</value>
+  </data>
+  <data name="None" xml:space="preserve">
+    <value>None</value>
+  </data>
+  <data name="RoutesFromHere" xml:space="preserve">
+    <value>Routes from here</value>
+  </data>
+  <data name="RoutePoints" xml:space="preserve">
+    <value>Points</value>
+  </data>
+  <data name="RoutePointsExample" xml:space="preserve">
+    <value>1+,3-,x7+</value>
+  </data>
+  <data name="RoutePointsHelp" xml:space="preserve">
+    <value>+ is straight and - is diverging. x marks a point beside the route, as flank protection. Leave empty to have the points found from the tracks.</value>
+  </data>
+  <data name="RouteSignals" xml:space="preserve">
+    <value>Signals</value>
+  </data>
+  <data name="RouteSignalsHelp" xml:space="preserve">
+    <value>The signals in order, with a dot between them. There must be a route from each to the next.</value>
+  </data>
+  <data name="RouteSets" xml:space="preserve">
+    <value>Sets {0}</value>
+  </data>
+  <data name="RefusedNoRoute" xml:space="preserve">
+    <value>No short routes lead there</value>
+  </data>
+  <data name="RefusedRouteExists" xml:space="preserve">
+    <value>There is already a route between these signals</value>
+  </data>
+  <data name="RefusedPointsContradict" xml:space="preserve">
+    <value>The short routes on the way need the same point in different positions</value>
+  </data>
 </root>

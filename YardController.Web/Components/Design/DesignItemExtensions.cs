@@ -14,7 +14,8 @@ internal static class DesignItemExtensions
             PointItem point => DesignMessages.With(DesignMessages.Point, point.Label),
             StretchItem stretch => DesignMessages.With(DesignMessages.Stretch, session.FindStretch(stretch.Number) is { } section ? $"{section.Number} ({section.From}–{section.To})" : stretch.Number),
             LabelItem label => DesignMessages.With(DesignMessages.Label, $"\"{session.FindLabel(label.LineNumber)?.Text}\""),
-            PlatformItem platform => DesignMessages.With(DesignMessages.Platform, session.FindPlatform(platform.LineNumber) is { } definition ? $"{definition.Coordinates[0]}–{definition.Coordinates[^1]}" : "")
+            PlatformItem platform => DesignMessages.With(DesignMessages.Platform, session.FindPlatform(platform.LineNumber) is { } definition ? $"{definition.Coordinates[0]}–{definition.Coordinates[^1]}" : ""),
+            RouteItem route => DesignMessages.With(DesignMessages.Route, $"{route.FromSignal}–{route.ToSignal}")
         };
     }
 

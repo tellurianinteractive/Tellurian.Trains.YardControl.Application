@@ -18,3 +18,5 @@ public sealed record LabelItem(int LineNumber) : DesignItem;
 
 /// <summary>A platform has nothing to be known by but the line it is on.</summary>
 public sealed record PlatformItem(int LineNumber) : DesignItem;
+
+public sealed record RouteItem(int FromSignal, int ToSignal) : DesignItem;

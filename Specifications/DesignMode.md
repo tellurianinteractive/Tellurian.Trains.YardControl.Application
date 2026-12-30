@@ -2,7 +2,7 @@
 
 **Drawing and editing a station in the web page instead of in its text file**
 
-Status: stages 1 to 3 (§13) implemented, the rest a proposal · Applies to: `YardController.Model`, `YardController.Web`
+Status: stages 1 to 3 (§13) and the routes of stage 5 implemented, the rest a proposal · Applies to: `YardController.Model`, `YardController.Web`
 
 ---
 
@@ -129,6 +129,7 @@ The page warns before it is left with unsaved edits.
 | Platform | Click the start and end along a track, then choose side. | The bends between them. |
 | Gap | Click a link or a coordinate. | |
 | Track detection stretch | See §6.1. | |
+| Route | See §6.2. | The short routes on the way. |
 
 What is suggested is placed at once and selected, so that it can be changed in the properties.
 
@@ -163,6 +164,38 @@ confirmed, since a stretch may have been written by hand on purpose.
 
 A single stretch can also be added by clicking its two ends, and selected to give it addresses.
 
+### 6.2 Routes
+
+A **short route** runs from a signal to the next one facing the same way, and names its points. A **long
+route** is a chain of short ones and names only their signals.
+
+`DeriveAdjacentRoutes()` finds every way between two such signals, shortest first, and
+`MissingShortRoutes()` takes the first that can be set and is not declared. Whether it can be set is found
+out by reading the station with the routes added, since coupled points and plain crossings are applied then.
+A route is never changed or removed by this.
+
+Measured against Munkeröd, which was written by hand:
+
+| | |
+|---|---|
+| Pairs of adjacent signals | 125 |
+| of them impossible because of coupled points, and not declared | 13 |
+| the other 112, all declared | 111 as short routes, and 38-42 as a long one |
+| Short routes that are not between adjacent signals | 99-87 and 99-89, which pass the hidden signal 11 |
+| Pairs where coupled points rule out the shortest way | 4: 22-34, 38-42, 51-63 and 67-71 |
+| Declared by a way that passes another signal, where one without exists | 38-42 past 30, and 67-71 past 69 |
+
+So nothing is missing there. Rotebro lacks 4 routes and Öxnered 190. What cannot be deduced is flank
+protection (`x`), which is left to the designer. Points the file marks with `x` although the route runs over
+them, such as 25 in 35-41, are deduced as on the route.
+
+A long route is made by clicking signals. Between two clicked, it takes the fewest short routes and among
+those the fewest diverging points; a signal clicked on the way decides otherwise. It is refused where its
+parts need the same point in two positions. Short routes are added before the first long one in the file,
+because a long route can only name routes declared before it.
+
+A station without a `[Routes]` section gets its short routes when it is loaded, as it does its stretches.
+
 ---
 
 ## 7. Editing
@@ -182,6 +215,7 @@ several objects share a coordinate, the menu first lists them.
 | Stretch | Number, addresses, freed by hand | Delete |
 | Label | Text | Move, delete |
 | Platform | Side, coordinates | Delete |
+| Route, chosen among those of its first signal | Points, or the signals of a long one | Delete |
 | Empty grid | | Insert or delete row or column |
 
 Address fields accept the notation of the station file, such as `14;1000+1001-` or
@@ -283,6 +317,7 @@ as well as by the page. It is meant to be on while building and off during a mee
 | `StationFileStore` | Web, singleton | Reads and writes station files, keeps backups, detects changes on disk, and enforces D4 and D5. |
 | `Design.razor` | Web | The page: toolbar, properties, problem list. |
 | `DesignView.razor` | Web | The diagram, with tools and selection. |
+| `AdjacentRouteExtensions`, `StationDocumentRoutes` | Model | The short routes the tracks and signals give, and adding and changing routes. |
 | `StationDocumentDrawing`, `PointSuggestion` | Model | Adding and removing track and objects, and what the tracks say about a point. |
 | `DrawingPreview`, `CoordinateGrid` | Web | The place under the pointer, and what is being drawn. |
 
@@ -332,4 +367,4 @@ Each stage is usable on its own.
 | 2 ✔ | The page, selection, right-click, properties, undo, Apply, backup, `AllowDesign` | Addresses, types and directions can be changed without opening the text file |
 | 3 ✔ | Drawing track, points, signals and labels; moving, inserting rows and columns | A small station such as Steinsnes can be drawn from an empty grid, except its stretches and routes |
 | 4 | Stretches, crossings, slips, platforms, gaps, uncontrolled track | The diagram of Munkeröd and Öxnered can be fully edited |
-| 5 | Routes and shunting areas: click from and to signal, see the path, choose flank protection, pick the points of an area | The text file is needed only for translations, buttons, settings and the turntable |
+| 5 | Routes ✔ (§6.2) and shunting areas: click from and to signal, see the path, choose flank protection, pick the points of an area | The text file is needed only for translations, buttons, settings and the turntable |

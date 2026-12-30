@@ -176,6 +176,8 @@ public static class TrackGraphExtensions
             // Apply forced point position exclusions (from route point commands)
             if (forcedExclusions.TryGetValue(state.current, out var forced))
                 neighbors = neighbors.Where(n => !forced.Contains(n));
+            // The arm a point is set against is as closed to a train coming in over it.
+            neighbors = neighbors.Where(n => !forcedExclusions.TryGetValue(n, out var closedArms) || !closedArms.Contains(state.current));
 
             if (state.hasParent)
             {

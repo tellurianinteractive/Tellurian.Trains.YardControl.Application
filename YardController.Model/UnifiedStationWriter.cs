@@ -56,9 +56,13 @@ public static class UnifiedStationWriter
     /// holds any stretches. An empty section is an answer too — it says the station has none —
     /// so it must not be filled in behind the author's back.
     /// </summary>
-    public static bool ContainsOccupancySections(string content) =>
-        content.Split('\n').Any(line =>
-            line.Trim().Equals(OccupancySectionsHeader, StringComparison.OrdinalIgnoreCase));
+    public static bool ContainsOccupancySections(string content) => ContainsHeader(content, OccupancySectionsHeader);
+
+    /// <summary>Whether the file declares a [Routes] section. An empty one says that the station has no routes.</summary>
+    public static bool ContainsRoutes(string content) => ContainsHeader(content, "[Routes]");
+
+    private static bool ContainsHeader(string content, string header) =>
+        content.Split('\n').Any(line => line.Trim().Equals(header, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
     /// Writes a generated [OccupancySections] section into an existing station file, in the
@@ -589,35 +593,27 @@ public static class UnifiedStationWriter
 
         sb.AppendLine("[Routes]");
 
-        foreach (var route in routes)
-        {
-            var addressSuffix = route.HasAddress ? $"  @{route.Address}" : "";
-            if (route.IsDerived)
-            {
-                // Only what was spelled out goes back: the rest is found again when the file is read.
-                var flank = string.Join(',', route.OffRoutePoints.Select(p => $"x{p.Number}{p.Position.Sign}"));
-                sb.AppendLine(CultureInfo.InvariantCulture, $"{route.FromSignal}-{route.ToSignal}{(flank.Length > 0 ? ":" : "")}{flank}{addressSuffix}");
-            }
-            else if (route.IntermediateSignals.Count > 0)
-            {
-                // Composite route
-                var via = new List<int> { route.FromSignal };
-                via.AddRange(route.IntermediateSignals);
-                via.Add(route.ToSignal);
-                sb.AppendLine(CultureInfo.InvariantCulture, $"{route.FromSignal}-{route.ToSignal}:{string.Join('.', via)}{addressSuffix}");
-            }
-            else
-            {
-                var pointParts = route.PointCommands.Select(p =>
-                {
-                    var prefix = p.IsOnRoute ? "" : "x";
-                    var posChar = p.Position == PointPosition.Straight ? "+" : "-";
-                    return $"{prefix}{p.Number}{posChar}";
-                });
-                sb.AppendLine(CultureInfo.InvariantCulture, $"{route.FromSignal}-{route.ToSignal}:{string.Join(',', pointParts)}{addressSuffix}");
-            }
-        }
+        foreach (var route in routes) sb.AppendLine(FormatRoute(route));
     }
+
+    /// <summary>One [Routes] line. Of a derived route only what was spelled out goes back: the rest is found again when the file is read.</summary>
+    public static string FormatRoute(TrainRouteCommand route)
+    {
+        var content = route switch
+        {
+            { IsDerived: true } => string.Join(',', route.OffRoutePoints.Select(FormatRoutePoint)),
+            { IntermediateSignals.Count: > 0 } => string.Join('.', [route.FromSignal, .. route.IntermediateSignals, route.ToSignal]),
+            _ => FormatRoutePoints(route.PointCommands)
+        };
+        return string.Create(CultureInfo.InvariantCulture,
+            $"{route.FromSignal}-{route.ToSignal}{(content.Length > 0 ? ":" : "")}{content}{(route.HasAddress ? $"  @{route.Address}" : "")}");
+    }
+
+    /// <summary>Points of a route in the notation of the station file: <c>1+,x3-</c>, the x for one that is not on the route.</summary>
+    public static string FormatRoutePoints(IEnumerable<PointCommand> points) => string.Join(',', points.Select(FormatRoutePoint));
+
+    private static string FormatRoutePoint(PointCommand point) =>
+        $"{(point.IsOnRoute ? "" : "x")}{point.Number.ToString(CultureInfo.InvariantCulture)}{(point.Position == PointPosition.Straight ? "+" : "-")}";
 
     private static int ExtractPointNumber(string label)
     {

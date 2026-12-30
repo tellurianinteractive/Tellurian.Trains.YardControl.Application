@@ -1352,6 +1352,7 @@ public partial class UnifiedStationParser
             commands.Add(new TrainRouteCommand(fromSignal, toSignal, TrainRouteState.Unset, pointCommands.Distinct())
             {
                 IntermediateSignals = intermediateSignals,
+                IsComposite = true,
                 Address = routeAddress
             });
         }

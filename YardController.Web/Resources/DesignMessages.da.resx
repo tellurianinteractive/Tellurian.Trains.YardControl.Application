@@ -390,4 +390,61 @@
   <data name="RefusedRowOrColumnInUse" xml:space="preserve">
     <value>Der er mere i den end spor, der går lige igennem</value>
   </data>
+  <data name="Route" xml:space="preserve">
+    <value>Rute {0}</value>
+  </data>
+  <data name="ToolRoute" xml:space="preserve">
+    <value>Rute</value>
+  </data>
+  <data name="HintRouteStart" xml:space="preserve">
+    <value>Klik på signalet, hvor en lang rute begynder.</value>
+  </data>
+  <data name="HintRouteNext" xml:space="preserve">
+    <value>Klik på signalet, hvor den slutter, eller først et signal på vejen. Klik på det sidste igen, eller tryk Esc, for at afslutte.</value>
+  </data>
+  <data name="MissingRoutes" xml:space="preserve">
+    <value>Tilføj manglende korte ruter ({0})…</value>
+  </data>
+  <data name="AddRoutesQuestion" xml:space="preserve">
+    <value>Disse ruter mellem nabosignaler i samme retning mangler. Flankebeskyttelse er ikke med; tilføj den bagefter, hvor der er brug for den.</value>
+  </data>
+  <data name="AddRoutes" xml:space="preserve">
+    <value>Tilføj {0}</value>
+  </data>
+  <data name="All" xml:space="preserve">
+    <value>Alle</value>
+  </data>
+  <data name="None" xml:space="preserve">
+    <value>Ingen</value>
+  </data>
+  <data name="RoutesFromHere" xml:space="preserve">
+    <value>Ruter herfra</value>
+  </data>
+  <data name="RoutePoints" xml:space="preserve">
+    <value>Sporskifter</value>
+  </data>
+  <data name="RoutePointsExample" xml:space="preserve">
+    <value>1+,3-,x7+</value>
+  </data>
+  <data name="RoutePointsHelp" xml:space="preserve">
+    <value>+ er lige og - er afvigende. x angiver et sporskifte ved siden af ruten, som flankebeskyttelse. Lad feltet være tomt for at finde sporskifterne ud fra sporene.</value>
+  </data>
+  <data name="RouteSignals" xml:space="preserve">
+    <value>Signaler</value>
+  </data>
+  <data name="RouteSignalsHelp" xml:space="preserve">
+    <value>Signalerne i rækkefølge, med punktum imellem. Der skal være en rute fra hvert til det næste.</value>
+  </data>
+  <data name="RouteSets" xml:space="preserve">
+    <value>Stiller {0}</value>
+  </data>
+  <data name="RefusedNoRoute" xml:space="preserve">
+    <value>Ingen korte ruter fører dertil</value>
+  </data>
+  <data name="RefusedRouteExists" xml:space="preserve">
+    <value>Der er allerede en rute mellem disse signaler</value>
+  </data>
+  <data name="RefusedPointsContradict" xml:space="preserve">
+    <value>De korte ruter på vejen kræver samme sporskifte i forskellige stillinger</value>
+  </data>
 </root>
