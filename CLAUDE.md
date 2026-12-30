@@ -270,6 +270,25 @@ specification says which stages are built.
 
 `LockReleaseDelay` applies to every teardown the operator asks for — `[signal]/` and `//` as much as `ESC` and `ESC ESC` — because none of them says where the train is: the route stays magenta (`NotifyRouteCancelling`) with its points locked until the delay is out. The one exception is a train reported at the route's *final signal* (`=[tn]⏎`, `[signal]=⏎`), which puts it standing clear of the points: `ClearArrivedRoute()` passes `trainHasArrived: true` to `TrySetTrainRoute()` and `ExecutePhase2Release()` runs at once. Shunting routes never wait either way. `[signal]/` and `[signal]ESC` name the route by either end: `DestinationOfRouteAt()` takes the route ending at the signal first, otherwise the one starting there.
 
+A route is set in two steps. `TrySetTrainRoute()` reserves the locks and commands the points
+(`TrainRouteResultType.BeingSet`); `SetRoutesInPosition()` calls `SetRoute()`, which commits the locks and
+gives the signals go, once `TrainRouteCommandExtensions.PointsAwaited()` is empty. It is asked at once and
+after every `PositionChanged`, on the input loop and for every station. In between, the route is in
+`TrainRouteLockings.RoutesBeingSet`: `CurrentRoutes` includes it, since its points are held, but
+`StandingRoutes` does not, and that is what anything about a train running or a signal showing go must ask.
+Taking it down goes through `WithdrawRouteBeingSet()`, without release delay and without moving train numbers.
+In simulation, `LoggingPointPositionService` reports the points on `BeingSet`.
+
+The to signal of a route stays at stop, with one exception: a train route ending at an `OutboundMain` signal
+that no route continues from gives it go while the stretches beyond it (`SectionsBeyond()`) are free of both
+occupancy and train numbers, and at once where none is declared. Where routes continue (Rotebro's 39), the
+points beyond are not locked, so only a route past the signal gives it go.
+`FollowOutboundSignal()` puts the signal in `_outboundSignals`, and `UpdateOutboundSignals()` runs on the input
+loop after every `OccupancyChanged` and `TrainNumberChanged`. Go is given once per route: the stretch becoming
+occupied is the train leaving, which puts the signal to stop and ends the following. Whatever takes the route
+down or stops the signal must call `ForgetOutboundSignals()`, since a route being released is still among
+`StandingRoutes`.
+
 A shunting route clears only signals that have a dwarf part: `NumericKeypadControllerInputs` drops every `SignalTypeExtensions.IsMainOnly` signal (`u`, `i`) from the Go list, from signal included. `YardView.GetSignalAspect()` gives those the `ProceedShunting` aspect at the from signal and at every `IntermediateSignals` entry of an active shunting route, so a main dwarf signal shows a green dwarf part against a grey main part.
 
 Every message about a route says which kind it is: `RouteMessages` (in `YardController.Web/Resources`) picks
@@ -548,7 +567,7 @@ The number is the only identity (positive integer, unique per station); train nu
 too, so a stretch without an address still matters. Its address is a *detector* address, arriving as
 `OccupancyNotification`, and lives in a different space from the *accessory* addresses of points,
 point feedback, locks, signals, routes and turntable tracks, which arrive as `AccessoryNotification`:
-the same number in both does not clash. Occupancy is display only; no command is refused because of it.
+the same number in both does not clash. No command is refused because of occupancy; only outbound signals act on it (see TrainRouteState Lifecycle).
 
 `OccupancySectionExtensions` (extension block on `YardTopology`) holds the whole geometry:
 - `OccupancySectionBoundaries` — every signal coordinate plus every coordinate at column 0 or `MaxColumn`. Signals sharing a coordinate (22/71 at Munkeröd's `2.2`) count once, because the set holds coordinates.

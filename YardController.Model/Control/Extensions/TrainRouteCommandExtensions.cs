@@ -25,6 +25,18 @@ public static class TrainRouteCommandExtensions
         public bool IsInConflictWith(TrainRouteCommand other) =>
             command.PointCommands.Any(p => other.PointCommands.Any(op => op.Number == p.Number && op.Position != p.Position));
 
+        /// <summary>
+        /// The points, flank protection included, that are not reported in the position the route needs.
+        /// The route may not be set until there are none. A point without any address can never
+        /// report, so it is not waited for.
+        /// </summary>
+        public IReadOnlyList<int> PointsAwaited(IReadOnlyDictionary<int, Point> points, Func<int, PointPosition> positionOf) =>
+            [.. command.PointCommands
+                .Where(p => points.TryGetValue(p.Number, out var point) && !point.IsAddressOnly && !point.IsUndefined
+                    && positionOf(p.Number) != p.Position)
+                .Select(p => p.Number)
+                .Distinct()
+                .Order()];
     }
 
     extension(IEnumerable<TrainRouteCommand> commands)

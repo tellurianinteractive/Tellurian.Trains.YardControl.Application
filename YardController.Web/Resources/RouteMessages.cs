@@ -18,6 +18,9 @@ internal static class RouteMessages
     internal static string Set(bool isShunting, int fromSignal, int toSignal) =>
         string.Format(CultureInfo.CurrentCulture, isShunting ? Messages.ShuntingRouteSet : Messages.RouteSet, fromSignal, toSignal);
 
+    internal static string AwaitsPoints(bool isShunting, int fromSignal, int toSignal, IEnumerable<int> pointNumbers) =>
+        string.Format(CultureInfo.CurrentCulture, isShunting ? Messages.ShuntingRouteAwaitsPoints : Messages.RouteAwaitsPoints, fromSignal, toSignal, string.Join(", ", pointNumbers));
+
     internal static string Cleared(bool isShunting, int fromSignal, int toSignal) =>
         string.Format(CultureInfo.CurrentCulture, isShunting ? Messages.ShuntingRouteCleared : Messages.RouteCleared, fromSignal, toSignal);
 

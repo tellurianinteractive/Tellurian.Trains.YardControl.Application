@@ -10,6 +10,8 @@ The application supports individual point control, train routes between signals 
 ### Operations
 - **Main and shunting routes** — Set main train routes or shunting routes between signals. Main routes are highlighted in green; shunting routes in yellow (EBICOS palette, TRVINFRA-00305 §6.2.1). Shunting routes only clear signals that have a dwarf part — a main signal on the route stays at stop — skip destination signal go-aspects, and release locks immediately — matching real railway shunting operations. A route that starts at a shunting dwarf signal (`d`) is always set as a shunting route, even when a main route was requested, since such a signal cannot authorise a train movement.
 - **Automatic route derivation** — Just specify the from and to signals; the application finds the shortest path through the topology and determines the required point positions automatically.
+- **Routes wait for their points** — A route is set, and its signals show go, only when every point it needs, flank protection included, is reported in the right position. Until then the status area names the points it waits for.
+- **Outbound signals follow the line** — A train route to an outbound signal gives that signal go too, unless the detection stretch beyond it is occupied. See [Outbound Signals](#outbound-signals).
 - **Train route queueing** — When a route conflicts with an active route, it is automatically queued and executed as soon as the blocking route is cleared. Queued routes are displayed in the UI and can be cancelled before they execute.
 - **Clear vs cancel semantics** — Clearing a route (`/`) advances the train number to the detection stretch in front of the destination signal, confirming the train has arrived; cancelling (`ESC`) removes the train numbers instead. Both hold the point locks for the configured safety delay (`LockReleaseDelay`) before releasing them. The distinction between the two commands is what happens to the train number, not to the locks. Locks are released without the delay in two cases only: a shunting route, and a route ended by reporting the train at its final signal (`=[trainnumber]⏎`, `[signal]=⏎`), where the train is known to be standing clear of the points.
 - **Signal control** — Signals are set to go/stop automatically when routes are set or cleared, with hardware integration via LocoNet accessory addresses. Five signal types are supported: OutboundMain, InboundMain, MainDwarf, ShuntingDwarf, and Hidden. The buffer stop is declared the same way and closes a dead-end track: a movement can end there but never start there, and it shows no proceed aspect. Fictitious signals (information points) mark places where a route may start or end without a physical signal.
@@ -145,7 +147,7 @@ Copy your station `.txt` files into the `Data` folder next to the executable and
 The browser-based GUI displays the full yard topology as an interactive SVG diagram:
 
 - **Signals** follow the EBICOS symbol set: a chevron is a dwarf signal, a pierced triangle is a main signal, and a main dwarf signal draws both with the dwarf part on the approach side. The symbol sits on the track line, breaks it, and points in the direction of travel.
-- **Signal colour is state, not type** — grey at stop (the normal state), green for proceed, red for the destination signal of an active route, magenta while a route is releasing. On a main dwarf signal a shunting route shows a green dwarf part against a grey main part, at the origin signal and at every signal the route passes through.
+- **Signal colour is state, not type** — grey at stop (the normal state), green for proceed, red for the destination signal of an active route (green for an outbound signal with a free line beyond it), magenta while a route is releasing. On a main dwarf signal a shunting route shows a green dwarf part against a grey main part, at the origin signal and at every signal the route passes through.
 - **Signal numbers** are yellow, placed above the symbol for a signal facing right and below it for one facing left.
 - **Points** display their current position with colour coding (straight/diverging/unknown); point numbers are magenta, placed beside the straight track, opposite the side the diverging track leaves to.
 - **Active main routes** are highlighted in green along the track path; **shunting routes** in yellow; inactive track is grey; routes being cancelled are shown in magenta (locks still held).
@@ -660,6 +662,7 @@ When `LockOffset` is configured, hardware point locking is supported. Setting a 
 
 1. Sends turnout commands to move points to the correct positions.
 2. Sends lock commands (`Closed`) to each point's lock address (*address + offset*).
+3. Waits until all points are reported in position. Only then is the route set and its signals given go.
 
 When a train route is torn down by command — cleared with `/` or cancelled with `ESC`, one route or the whole yard:
 
@@ -674,6 +677,31 @@ The delay is skipped when the route ends because the train was reported at its f
 This feature is designed for **Möllehem** switch decoders that support individual point locks via a parallel address range. When a point is locked, it cannot be altered via LocoNet, XpressNet, or buttons connected to the decoder.
 
 Logical locking is always active regardless of hardware support: the application prevents conflicting train routes from being set when the same point would need different positions, and when two routes run over the same track or cross each other. Tracks cross where both name the same coordinate in `[Tracks]`; leave the coordinate out of one of them for a bridge. A crossing without points is a plain crossing, where a route only goes on along the opposite track. With points it is a single or double slip, where a route can also change track. A route never turns 90 degrees or more.
+
+### Waiting for Points
+
+A route is not set until every point it needs, flank protection included, is reported in the right position:
+
+- While it waits, the route is not drawn and its signals stay at stop, but its points are locked for it. The line under the diagram lists the route with the points still missing, e.g. *Waiting for points: 21.31 (3, 5)*.
+- Some decoders, such as Möllehem's, report only when the point moves, not when it is commanded to where it already stands. After the application has started, such a point is unknown until it has moved once, and routes wait for it. Throw it away and back before setting the route, e.g. `3-` and then `3+`. If a route is already waiting for it, give the route up first, since the point is locked.
+- There is no time limit. If a point does not answer, command it again to the same position, e.g. `3+`, or give the route up with `[signal]/`, `[signal]ESC` or by tapping its from signal twice. Its points are then released at once, and train numbers stay where they stand. `//`, `ESC ESC` and `**` give up every waiting route.
+- What counts as a report depends on how the point is configured, see [Position Feedback](#position-feedback). A point with only a motor address is reported as soon as the command is seen on LocoNet or by the Z21, which does not prove that it has moved. Only a feedback address does that.
+- A point without any address cannot report, and is not waited for.
+- A route with an address of its own waits in the same way, so its points must be reported when the command station sets them.
+- Once a route is set, a point that is reported out of position does not put the signals back to stop.
+
+### Outbound Signals
+
+A train route that ends at the last outbound main signal (`u`) lets the train out on the line, so that signal shows go as well when the line is free:
+
+- The last signal is one that no route in the station file continues from. Where routes do continue, there may be points beyond the signal, so it shows go only when a route past it is set.
+- The line is free when no detection stretch beginning at the signal is reported occupied, held occupied, or has a train number on it. Where no such stretch is declared, the signal shows go at once.
+- If the stretch is occupied when the route is set, the signal stays at stop and shows go as soon as the stretch becomes free.
+- When the train runs out on the stretch, the signal goes back to stop. It does not show go again for the same route.
+- The signal also goes to stop when the route is cleared or cancelled, or when the train is reported arrived at the signal.
+- `S[signal]-` and `**` put the signal to stop, and it is then not given go again for that route.
+- A stretch without a detector is only known to be occupied by the train number on it.
+- A shunting route never gives an outbound signal go.
 
 ### Position Feedback
 

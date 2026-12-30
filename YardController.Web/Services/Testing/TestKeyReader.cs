@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Tellurian.Trains.YardController.Model.Control;
 using Tellurian.Trains.YardController.Model.Control.Extensions;
 
@@ -5,7 +6,8 @@ namespace YardController.Web.Services.Testing;
 
 public class TestKeyReader() : IBufferedKeyReader
 {
-    private readonly Queue<(ConsoleKeyInfo Key, string StationName, OperatorRole Role)> _keys = new();
+    /// <summary>A test types on its own thread while the input loop reads.</summary>
+    private readonly ConcurrentQueue<(ConsoleKeyInfo Key, string StationName, OperatorRole Role)> _keys = new();
     public void AddKey(char key) => AddKey(key, "", OperatorRole.Dispatcher);
     public void AddKey(char key, string stationName) => AddKey(key, stationName, OperatorRole.Dispatcher);
     public void AddKey(char key, string stationName, OperatorRole role) =>
@@ -14,10 +16,10 @@ public class TestKeyReader() : IBufferedKeyReader
     {
         foreach (var key in keys) AddKey(key, stationName, role);
     }
-    public ConsoleKeyInfo ReadKey() => _keys.Count > 0 ? _keys.Dequeue().Key : ConsoleKeyInfo.Empty;
+    public ConsoleKeyInfo ReadKey() => _keys.TryDequeue(out var next) ? next.Key : ConsoleKeyInfo.Empty;
     public (ConsoleKeyInfo Key, string StationName, OperatorRole Role) ReadKeyWithStation() =>
-        _keys.Count > 0 ? _keys.Dequeue() : (ConsoleKeyInfo.Empty, "", OperatorRole.Dispatcher);
-    public bool KeyNotAvailable { get => _keys.Count == 0; }
+        _keys.TryDequeue(out var next) ? next : (ConsoleKeyInfo.Empty, "", OperatorRole.Dispatcher);
+    public bool KeyNotAvailable { get => _keys.IsEmpty; }
     public void Clear() => _keys.Clear();
 
     public void EnqueueKey(ConsoleKeyInfo key) => _keys.Enqueue((key, "", OperatorRole.Dispatcher));

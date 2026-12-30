@@ -8,7 +8,7 @@ using System.Globalization;
 
 namespace YardController.Web.Services;
 
-public sealed partial class NumericKeypadControllerInputs(ILogger<NumericKeypadControllerInputs> logger, IYardController yardController, TrainRouteLockingsManager lockingsManager, IYardDataService yardDataService, IBufferedKeyReader keyReader, ITrainRouteNotificationService trainRouteNotificationService, IPointNotificationService pointNotificationService, ISignalStateService signalStateService, IPointPositionService pointPositionService, IHostEnvironment hostEnvironment, ITrainNumberService trainNumberService, IShuntingAreaService shuntingAreaService, IOccupancyHoldService occupancyHoldService, IEntryStateService entryStateService, SimulationMode? simulationMode = null) : BackgroundService
+public sealed partial class NumericKeypadControllerInputs(ILogger<NumericKeypadControllerInputs> logger, IYardController yardController, TrainRouteLockingsManager lockingsManager, IYardDataService yardDataService, IBufferedKeyReader keyReader, ITrainRouteNotificationService trainRouteNotificationService, IPointNotificationService pointNotificationService, ISignalStateService signalStateService, IPointPositionService pointPositionService, IHostEnvironment hostEnvironment, ITrainNumberService trainNumberService, IShuntingAreaService shuntingAreaService, IOccupancyHoldService occupancyHoldService, IOccupancySectionService occupancySectionService, IEntryStateService entryStateService, SimulationMode? simulationMode = null) : BackgroundService
 {
     private readonly ILogger _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     private readonly CancellationTokenSource _cancellationTokenSource = new();
@@ -24,6 +24,7 @@ public sealed partial class NumericKeypadControllerInputs(ILogger<NumericKeypadC
     private readonly ITrainNumberService _trainNumberService = trainNumberService;
     private readonly IShuntingAreaService _shuntingAreaService = shuntingAreaService;
     private readonly IOccupancyHoldService _occupancyHoldService = occupancyHoldService;
+    private readonly IOccupancySectionService _occupancySectionService = occupancySectionService;
     private readonly IEntryStateService _entryStateService = entryStateService;
     private readonly Stopwatch _stopwatch = new();
     private readonly Dictionary<int, CancellationTokenSource> _pendingReleases = new();
@@ -37,10 +38,24 @@ public sealed partial class NumericKeypadControllerInputs(ILogger<NumericKeypadC
     private IReadOnlyDictionary<int, OccupancySectionTrack> _occupancySectionTracks = new Dictionary<int, OccupancySectionTrack>();
     private string _currentStation = "";
     private readonly List<QueuedRoute> _queuedRoutes = [];
+    private readonly List<RouteBeingSet> _routesBeingSet = [];
+    private readonly List<OutboundSignal> _outboundSignals = [];
     private volatile bool _queueDrainPending;
+    private volatile bool _pointReportPending;
+    private volatile bool _stretchChangePending;
     private string _publishedEntry = "";
 
     private record QueuedRoute(string StationName, TrainRouteCommand Route, string? TrainNumber, OperatorRole Role);
+
+    /// <param name="Points">The station's points as they were when the route was commanded.</param>
+    private sealed record RouteBeingSet(string StationName, TrainRouteCommand Route, string? TrainNumber, OperatorRole Role, IReadOnlyDictionary<int, Point> Points);
+
+    /// <summary>The outbound signal a standing train route ends at, followed until its train has left.</summary>
+    /// <param name="Sections">The stretches beyond the signal, which must be free for it to show go.</param>
+    private sealed record OutboundSignal(string StationName, TrainRouteCommand Route, Signal Signal, IReadOnlyList<int> Sections)
+    {
+        public bool ShowsGo { get; set; }
+    }
 
     private TrainRouteLockings CurrentLockings => _lockingsManager.GetForStation(_currentStation);
 
@@ -50,12 +65,21 @@ public sealed partial class NumericKeypadControllerInputs(ILogger<NumericKeypadC
 
         // Subscribe to data changes
         _yardDataService.DataChanged += OnDataChanged;
+        _pointPositionService.PositionChanged += OnPointPositionChanged;
+        _occupancySectionService.OccupancyChanged += OnOccupancyChanged;
+        _trainNumberService.TrainNumberChanged += OnTrainNumberChanged;
 
         // Load initial configuration from YardDataService
         LoadConfigurationFromService();
 
         return base.StartAsync(cancellationToken);
     }
+
+    private void OnPointPositionChanged(PointPositionFeedback feedback) => _pointReportPending = true;
+
+    private void OnOccupancyChanged(OccupancyFeedback feedback) => _stretchChangePending = true;
+
+    private void OnTrainNumberChanged(TrainNumberChanged change) => _stretchChangePending = true;
 
     private void OnDataChanged(StationDataChange args)
     {
@@ -82,11 +106,16 @@ public sealed partial class NumericKeypadControllerInputs(ILogger<NumericKeypadC
     {
         LogStopping();
         _yardDataService.DataChanged -= OnDataChanged;
+        _pointPositionService.PositionChanged -= OnPointPositionChanged;
+        _occupancySectionService.OccupancyChanged -= OnOccupancyChanged;
+        _trainNumberService.TrainNumberChanged -= OnTrainNumberChanged;
 
         // Cancel any pending delayed releases
         foreach (var cts in _pendingReleases.Values) await cts.CancelAsync();
         _pendingReleases.Clear();
         _queuedRoutes.Clear();
+        _routesBeingSet.Clear();
+        _outboundSignals.Clear();
 
         // Release all physical locks across all stations by sending unlock commands to hardware
         foreach (var (_, lockings) in _lockingsManager.All)
@@ -137,11 +166,21 @@ public sealed partial class NumericKeypadControllerInputs(ILogger<NumericKeypadC
             if (inputKeys.Length == 0 && _publishedEntry.Length > 0) PublishEntryCleared();
 
             _stopwatch.Restart();
-            while (_keyReader.KeyNotAvailable && !_queueDrainPending && _stopwatch.ElapsedMilliseconds < 250)
+            while (_keyReader.KeyNotAvailable && !_queueDrainPending && !_pointReportPending && !_stretchChangePending && _stopwatch.ElapsedMilliseconds < 250)
             {
                 await Task.Delay(100, stoppingToken);
                 if (stoppingToken.IsCancellationRequested) return;
                 _stopwatch.Restart();
+            }
+            if (_pointReportPending)
+            {
+                _pointReportPending = false;
+                await SetRoutesInPosition(stoppingToken);
+            }
+            if (_stretchChangePending)
+            {
+                _stretchChangePending = false;
+                await UpdateOutboundSignals(stoppingToken);
             }
             if (_queueDrainPending)
             {
@@ -190,10 +229,14 @@ public sealed partial class NumericKeypadControllerInputs(ILogger<NumericKeypadC
                 foreach (var cts in _pendingReleases.Values) await cts.CancelAsync();
                 _pendingReleases.Clear();
 
+                await WithdrawAllRoutesBeingSet(stoppingToken);
+
                 // Phase 1: Send STOP for all GO signals immediately
                 var goSignalNumbers = CurrentLockings.CurrentRoutes
-                    .SelectMany(r => new[] { r.FromSignal }.Concat(r.IntermediateSignals))
-                    .Distinct();
+                    .SelectMany(SignalsToStop)
+                    .Distinct()
+                    .ToList();
+                ForgetOutboundSignals();
                 foreach (var signalNumber in goSignalNumbers)
                 {
                     if (_signalsByNumber.TryGetValue(signalNumber, out var signal))
@@ -288,6 +331,9 @@ public sealed partial class NumericKeypadControllerInputs(ILogger<NumericKeypadC
             else if (inputKeys.IsAllSignalsStop)
             {
                 if (IsDispatcherOnly(role)) { inputKeys.Clear(); continue; }
+                // A route still waiting for its points would give its signals go after they were all put to stop.
+                await WithdrawAllRoutesBeingSet(stoppingToken);
+                ForgetOutboundSignals();
                 foreach (var (signalNumber, signal) in _signalsByNumber)
                 {
                     if (_signalStateService.GetSignalState(_currentStation, signalNumber) == SignalState.Go)
@@ -798,34 +844,14 @@ public sealed partial class NumericKeypadControllerInputs(ILogger<NumericKeypadC
                             await _yardController.SendPointLockCommandsAsync(pointCommand, cancellationToken);
                     }
                 }
-                CurrentLockings.CommitLocks(trainRouteCommand);
 
-                // Send GO for FROM and intermediate signals
-                var goSignals = new List<int> { trainRouteCommand.FromSignal };
-                goSignals.AddRange(trainRouteCommand.IntermediateSignals);
-                // The TO signal ends the movement, so it stays at stop whatever its type.
-                // A shunting movement is authorised by the dwarf part of a signal, so every
-                // main signal along the route stays at stop — the from signal included.
-                if (trainRouteCommand.State == TrainRouteState.SetShunting)
-                    goSignals.RemoveAll(number => _signalsByNumber.TryGetValue(number, out var signal) && signal.Type.IsMainOnly);
-
-                foreach (var signalNumber in goSignals)
-                {
-                    if (_signalsByNumber.TryGetValue(signalNumber, out var signal))
-                        await _yardController.SendSignalCommandAsync(
-                            new SignalCommand(signalNumber, signal.Address, SignalState.Go), cancellationToken);
-                }
-
-                // The train has not moved yet, so its number goes on the stretch in front of the from
-                // signal — for a train accepted from the previous station, the run in from the edge.
-                // It stays there until the operator marks arrival via /, =#, or =N#.
-                if (!string.IsNullOrEmpty(trainNumber) && RouteSection(trainRouteCommand, trainRouteCommand.FromSignal) is { } startSection)
-                    _trainNumberService.AssignTrainNumber(_currentStation, startSection, trainNumber);
-
-                _trainRouteNotificationService.NotifyRouteSet(_currentStation, trainRouteCommand,
-                    RouteMessages.Set(trainRouteCommand.State.IsShunting, trainRouteCommand.FromSignal, trainRouteCommand.ToSignal), role);
-                LogRouteLocksTaken(trainRouteCommand);
-
+                var route = new RouteBeingSet(_currentStation, trainRouteCommand, trainNumber, role, _points);
+                _routesBeingSet.Add(route);
+                var awaited = PointsAwaited(route);
+                if (awaited.Count > 0) LogRouteAwaitsPoints(trainRouteCommand.FromSignal, trainRouteCommand.ToSignal, string.Join(", ", awaited));
+                _trainRouteNotificationService.NotifyRouteBeingSet(_currentStation, trainRouteCommand,
+                    awaited.Count == 0 ? "" : RouteMessages.AwaitsPoints(trainRouteCommand.State.IsShunting, trainRouteCommand.FromSignal, trainRouteCommand.ToSignal, awaited), role);
+                await SetRoutesInPosition(cancellationToken);
                 return true;
             }
             else
@@ -870,6 +896,13 @@ public sealed partial class NumericKeypadControllerInputs(ILogger<NumericKeypadC
                 return false;
             }
 
+            if (CurrentLockings.IsBeingSet(existingRoute))
+            {
+                await WithdrawRouteBeingSet(existingRoute, role, cancellationToken);
+                _queueDrainPending = true;
+                return true;
+            }
+
             var fromSignal = trainRouteCommand.FromSignal;
             if (fromSignal == 0)
                 fromSignal = existingRoute.FromSignal;
@@ -896,7 +929,8 @@ public sealed partial class NumericKeypadControllerInputs(ILogger<NumericKeypadC
             }
 
             // Capture signals to potentially STOP before ClearLocks removes the route
-            var routeSignals = new List<int> { existingRoute.FromSignal }.Concat(existingRoute.IntermediateSignals).ToList();
+            var routeSignals = SignalsToStop(existingRoute);
+            ForgetOutboundSignals(existingRoute.ToSignal);
 
             // Phase 1: Immediately stop signals
             foreach (var signalNumber in routeSignals)
@@ -952,6 +986,144 @@ public sealed partial class NumericKeypadControllerInputs(ILogger<NumericKeypadC
         return false;
     }
 
+    private IReadOnlyList<int> PointsAwaited(RouteBeingSet route) =>
+        route.Route.PointsAwaited(route.Points, number => _pointPositionService.GetPosition(route.StationName, number));
+
+    /// <summary>
+    /// Sets every commanded route whose points have all been reported in position, in any station:
+    /// the reports arrive also for one that nobody is giving commands to at the moment.
+    /// </summary>
+    private async Task SetRoutesInPosition(CancellationToken cancellationToken)
+    {
+        foreach (var route in _routesBeingSet.ToArray())
+        {
+            // Gone with the locks of the whole yard: it must not be set without any.
+            if (!_lockingsManager.GetForStation(route.StationName).IsBeingSet(route.Route))
+            {
+                _routesBeingSet.Remove(route);
+                continue;
+            }
+            if (PointsAwaited(route).Count > 0) continue;
+
+            _routesBeingSet.Remove(route);
+            var station = _currentStation;
+            var isOtherStation = !route.StationName.Equals(station, StringComparison.OrdinalIgnoreCase);
+            if (isOtherStation) LoadConfigurationForStation(route.StationName);
+            await SetRoute(route.Route, route.TrainNumber, route.Role, cancellationToken);
+            if (isOtherStation) LoadConfigurationForStation(station);
+        }
+    }
+
+    /// <summary>Commits the locks of a route whose points are all in position, and gives its signals go.</summary>
+    private async Task SetRoute(TrainRouteCommand route, string? trainNumber, OperatorRole role, CancellationToken cancellationToken)
+    {
+        CurrentLockings.CommitLocks(route);
+
+        // Send GO for FROM and intermediate signals
+        var goSignals = new List<int> { route.FromSignal };
+        goSignals.AddRange(route.IntermediateSignals);
+        // The TO signal ends the movement, so it stays at stop, except the last outbound one with a
+        // free line beyond it, which FollowOutboundSignal gives go.
+        // A shunting movement is authorised by the dwarf part of a signal, so every
+        // main signal along the route stays at stop — the from signal included.
+        if (route.State == TrainRouteState.SetShunting)
+            goSignals.RemoveAll(number => _signalsByNumber.TryGetValue(number, out var signal) && signal.Type.IsMainOnly);
+
+        foreach (var signalNumber in goSignals)
+        {
+            if (_signalsByNumber.TryGetValue(signalNumber, out var signal))
+                await _yardController.SendSignalCommandAsync(
+                    new SignalCommand(signalNumber, signal.Address, SignalState.Go), cancellationToken);
+        }
+
+        await FollowOutboundSignal(route, cancellationToken);
+
+        // The train has not moved yet, so its number goes on the stretch in front of the from
+        // signal — for a train accepted from the previous station, the run in from the edge.
+        // It stays there until the operator marks arrival via /, =#, or =N#.
+        if (!string.IsNullOrEmpty(trainNumber) && RouteSection(route, route.FromSignal) is { } startSection)
+            _trainNumberService.AssignTrainNumber(_currentStation, startSection, trainNumber);
+
+        _trainRouteNotificationService.NotifyRouteSet(_currentStation, route,
+            RouteMessages.Set(route.State.IsShunting, route.FromSignal, route.ToSignal), role);
+        LogRouteLocksTaken(route);
+    }
+
+    /// <summary>The signals a route may have given go, which go back to stop with it.</summary>
+    private IReadOnlyList<int> SignalsToStop(TrainRouteCommand route) =>
+        EndsAtOutboundSignal(route)
+            ? [route.FromSignal, .. route.IntermediateSignals, route.ToSignal]
+            : [route.FromSignal, .. route.IntermediateSignals];
+
+    private bool EndsAtOutboundSignal(TrainRouteCommand route) =>
+        !route.State.IsShunting &&
+        _signalsByNumber.TryGetValue(route.ToSignal, out var signal) && signal.Type == SignalType.OutboundMain;
+
+    /// <summary>
+    /// The last outbound signal lets the train out on the line, so a train route ending at it gives it
+    /// go as soon as no stretch beyond is occupied, and at once where none is declared. A signal that
+    /// routes continue from has points beyond it, which only such a route sets and locks.
+    /// </summary>
+    private async Task FollowOutboundSignal(TrainRouteCommand route, CancellationToken cancellationToken)
+    {
+        if (!EndsAtOutboundSignal(route)) return;
+        if (_trainRouteCommands.Any(other => other.FromSignal == route.ToSignal || other.IntermediateSignals.Contains(route.ToSignal))) return;
+        _outboundSignals.Add(new OutboundSignal(_currentStation, route, _signalsByNumber[route.ToSignal],
+            _topology.SectionsBeyond(route.ToSignal, _occupancySections)));
+        await UpdateOutboundSignals(cancellationToken);
+    }
+
+    /// <summary>
+    /// Gives followed outbound signals go when the stretches beyond become free, and puts them back to
+    /// stop when one is occupied again. That is the train leaving, so go is given only once per route.
+    /// </summary>
+    private async Task UpdateOutboundSignals(CancellationToken cancellationToken)
+    {
+        foreach (var outbound in _outboundSignals.ToArray())
+        {
+            var isOccupied = outbound.Sections.Any(section =>
+                _occupancySectionService.IsOccupied(outbound.StationName, section)
+                || _trainNumberService.GetTrainNumber(outbound.StationName, section) is not null);
+            if (isOccupied != outbound.ShowsGo) continue;
+
+            if (isOccupied) _outboundSignals.Remove(outbound);
+            else outbound.ShowsGo = true;
+            var state = isOccupied ? SignalState.Stop : SignalState.Go;
+            await _yardController.SendSignalCommandAsync(
+                new SignalCommand(outbound.Route.ToSignal, outbound.Signal.Address, state) { FeedbackAddress = outbound.Signal.FeedbackAddress }, cancellationToken);
+            LogSignalSet(outbound.Route.ToSignal, state);
+        }
+    }
+
+    /// <summary>Leaves the current station's outbound signals as they are from now on, or only the one named.</summary>
+    private void ForgetOutboundSignals(int? signalNumber = null) =>
+        _outboundSignals.RemoveAll(outbound =>
+            outbound.StationName.Equals(_currentStation, StringComparison.OrdinalIgnoreCase) &&
+            (signalNumber is null || outbound.Route.ToSignal == signalNumber));
+
+    private async Task WithdrawAllRoutesBeingSet(CancellationToken cancellationToken)
+    {
+        foreach (var route in CurrentLockings.RoutesBeingSet)
+            await WithdrawRouteBeingSet(route, audience: null, cancellationToken);
+    }
+
+    /// <summary>
+    /// Gives up a route that still waits for its points. No signal has shown go and no train has moved,
+    /// so its locks are released without LockReleaseDelay and train numbers stay where they stand.
+    /// </summary>
+    private async Task WithdrawRouteBeingSet(TrainRouteCommand route, OperatorRole? audience, CancellationToken cancellationToken)
+    {
+        _routesBeingSet.RemoveAll(other => ReferenceEquals(other.Route, route));
+        foreach (var pointCommand in CurrentLockings.ClearLocks(route with { State = TrainRouteState.Clear }))
+        {
+            if (pointCommand.AlsoUnlock)
+                await _yardController.SendPointUnlockCommandsAsync(pointCommand, cancellationToken);
+        }
+        _trainRouteNotificationService.NotifyRouteCleared(_currentStation, route,
+            RouteMessages.Cleared(route.State.IsShunting, route.FromSignal, route.ToSignal), audience);
+        LogRouteLocksReleased(route);
+    }
+
     /// <summary>
     /// The final signal of the route a teardown names by one signal, which may be either end of it.
     /// Where one route ends at the signal and the next starts there, the one that ends is meant;
@@ -971,7 +1143,7 @@ public sealed partial class NumericKeypadControllerInputs(ILogger<NumericKeypadC
     }
 
     private bool IsSignalNeededByOtherRoute(int signalNumber, int excludeRouteToSignal) =>
-        CurrentLockings.CurrentRoutes.Any(route =>
+        CurrentLockings.StandingRoutes.Any(route =>
             route.ToSignal != excludeRouteToSignal &&
             (route.FromSignal == signalNumber || route.IntermediateSignals.Contains(signalNumber)));
 
@@ -1147,6 +1319,8 @@ public sealed partial class NumericKeypadControllerInputs(ILogger<NumericKeypadC
             return;
         }
 
+        // What the dispatcher says about an outbound signal goes before what the line beyond it says.
+        if (state == SignalState.Stop) ForgetOutboundSignals(signalNumber);
         await _yardController.SendSignalCommandAsync(
             new SignalCommand(signalNumber, signal.Address, state) { FeedbackAddress = signal.FeedbackAddress }, cancellationToken);
         LogSignalSet(signalNumber, state);
@@ -1272,7 +1446,7 @@ public sealed partial class NumericKeypadControllerInputs(ILogger<NumericKeypadC
 
         var signalIsOnARoute = false;
         TrainRouteCommand? arrivedRoute = null;
-        foreach (var route in CurrentLockings.CurrentRoutes)
+        foreach (var route in CurrentLockings.StandingRoutes)
         {
             var orderedLinks = _topology.RouteLinksInOrder(route);
             if (orderedLinks.Count == 0) continue;
@@ -1363,6 +1537,7 @@ public sealed partial class NumericKeypadControllerInputs(ILogger<NumericKeypadC
             if (_topology.SectionLeadingUpTo(route.FromSignal, _occupancySections, _occupancySectionTracks, links, drivesRight) != currentSection) continue;
             // The train stands at this route's from signal, so this is the movement it is running.
             waitingRoute ??= route;
+            if (CurrentLockings.IsBeingSet(route)) continue;
             if (_topology.SectionLeadingUpTo(route.ToSignal, _occupancySections, _occupancySectionTracks, links, drivesRight) is not { } destination) continue;
             if (destination == currentSection) continue;
 
@@ -1386,14 +1561,17 @@ public sealed partial class NumericKeypadControllerInputs(ILogger<NumericKeypadC
         // match its signals must not read as a train that has gone.
         if (waitingRoute is not null)
         {
-            LogNoDestinationStretchOnRoute(trainNumber, waitingRoute.FromSignal, waitingRoute.ToSignal);
+            if (CurrentLockings.IsBeingSet(waitingRoute))
+                LogRouteOfTrainNotSet(trainNumber, waitingRoute.FromSignal, waitingRoute.ToSignal);
+            else
+                LogNoDestinationStretchOnRoute(trainNumber, waitingRoute.FromSignal, waitingRoute.ToSignal);
             return;
         }
 
         // Departed: the train runs out past the last signal onto the stretch leading off the
         // layout. The route it left on is asked for that stretch, since it names the signal the
         // train passed; only without one is the signal looked up from where the train stands.
-        var outboundRoute = CurrentLockings.CurrentRoutes
+        var outboundRoute = CurrentLockings.StandingRoutes
             .FirstOrDefault(route => RouteSection(route, route.ToSignal) == currentSection);
         var departureSection =
             (outboundRoute is null ? null : _topology.SectionBeyond(outboundRoute.ToSignal, _occupancySections, _occupancySectionTracks))
@@ -1456,7 +1634,7 @@ public sealed partial class NumericKeypadControllerInputs(ILogger<NumericKeypadC
     /// </summary>
     private async Task DepartTrainNumberAtSignal(int signalNumber, int departureSection, CancellationToken cancellationToken)
     {
-        var outboundRoute = CurrentLockings.CurrentRoutes.FirstOrDefault(route => route.ToSignal == signalNumber);
+        var outboundRoute = CurrentLockings.StandingRoutes.FirstOrDefault(route => route.ToSignal == signalNumber);
         var standingOn = outboundRoute is null
             ? ResolveSectionLeadingUpTo(signalNumber)
             : RouteSection(outboundRoute, signalNumber);
@@ -1595,6 +1773,12 @@ public sealed partial class NumericKeypadControllerInputs(ILogger<NumericKeypadC
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Locks taken for train route command {TrainRouteCommand}")]
     private partial void LogRouteLocksTaken(TrainRouteCommand trainRouteCommand);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Route {FromSignal}-{ToSignal} is not set until these points are reported in position: {Points}")]
+    private partial void LogRouteAwaitsPoints(int fromSignal, int toSignal, string points);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Train {TrainNumber} stays where it is, since its route {FromSignal}-{ToSignal} still waits for its points")]
+    private partial void LogRouteOfTrainNotSet(string trainNumber, int fromSignal, int toSignal);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Train route {TrainRouteCommand} queued due to conflict")]
     private partial void LogRouteQueued(TrainRouteCommand trainRouteCommand);

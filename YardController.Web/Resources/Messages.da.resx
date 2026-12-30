@@ -204,6 +204,15 @@
   <data name="RouteQueuedCancelled" xml:space="preserve">
     <value>Kølagt togvej til signal {0} annulleret</value>
   </data>
+  <data name="RouteAwaitsPoints" xml:space="preserve">
+    <value>Togvej {0}-{1} venter på sporskifter: {2}</value>
+  </data>
+  <data name="ShuntingRouteAwaitsPoints" xml:space="preserve">
+    <value>Rangervej {0}-{1} venter på sporskifter: {2}</value>
+  </data>
+  <data name="AwaitedPoints" xml:space="preserve">
+    <value>Venter på sporskifter</value>
+  </data>
   <data name="QueuedRoutes" xml:space="preserve">
     <value>Kølagte togveje</value>
   </data>

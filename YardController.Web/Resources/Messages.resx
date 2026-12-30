@@ -144,6 +144,15 @@
   <data name="RouteQueuedCancelled" xml:space="preserve">
     <value>Queued train route to signal {0} cancelled</value>
   </data>
+  <data name="RouteAwaitsPoints" xml:space="preserve">
+    <value>Train route {0}-{1} waits for points: {2}</value>
+  </data>
+  <data name="ShuntingRouteAwaitsPoints" xml:space="preserve">
+    <value>Shunting route {0}-{1} waits for points: {2}</value>
+  </data>
+  <data name="AwaitedPoints" xml:space="preserve">
+    <value>Waiting for points</value>
+  </data>
   <data name="QueuedRoutes" xml:space="preserve">
     <value>Queued routes</value>
   </data>

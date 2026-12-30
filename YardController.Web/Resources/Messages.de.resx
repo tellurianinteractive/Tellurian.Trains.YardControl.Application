@@ -144,6 +144,15 @@
   <data name="RouteQueuedCancelled" xml:space="preserve">
     <value>Eingereihte Zugstraße zu Signal {0} abgebrochen</value>
   </data>
+  <data name="RouteAwaitsPoints" xml:space="preserve">
+    <value>Zugstraße {0}-{1} wartet auf Weichen: {2}</value>
+  </data>
+  <data name="ShuntingRouteAwaitsPoints" xml:space="preserve">
+    <value>Rangierstraße {0}-{1} wartet auf Weichen: {2}</value>
+  </data>
+  <data name="AwaitedPoints" xml:space="preserve">
+    <value>Wartet auf Weichen</value>
+  </data>
   <data name="QueuedRoutes" xml:space="preserve">
     <value>Eingereihte Fahrstraßen</value>
   </data>

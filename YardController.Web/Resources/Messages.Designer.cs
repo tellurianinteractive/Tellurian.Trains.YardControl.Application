@@ -181,6 +181,21 @@ internal static partial class Messages
     internal static string RouteQueuedCancelled => ResourceManager.GetString("RouteQueuedCancelled", Culture)!;
 
     /// <summary>
+    ///   Looks up a localized string similar to Train route {0}-{1} waits for points: {2}.
+    /// </summary>
+    internal static string RouteAwaitsPoints => ResourceManager.GetString("RouteAwaitsPoints", Culture)!;
+
+    /// <summary>
+    ///   Looks up a localized string similar to Shunting route {0}-{1} waits for points: {2}.
+    /// </summary>
+    internal static string ShuntingRouteAwaitsPoints => ResourceManager.GetString("ShuntingRouteAwaitsPoints", Culture)!;
+
+    /// <summary>
+    ///   Looks up a localized string similar to Waiting for points.
+    /// </summary>
+    internal static string AwaitedPoints => ResourceManager.GetString("AwaitedPoints", Culture)!;
+
+    /// <summary>
     ///   Looks up a localized string similar to Queued routes.
     /// </summary>
     internal static string QueuedRoutes => ResourceManager.GetString("QueuedRoutes", Culture)!;

@@ -95,6 +95,16 @@ public static class TrainPositionExtensions
         }
 
         /// <summary>
+        /// Every stretch that begins at a signal on the side it lets trains out to, whether or not it
+        /// runs all the way to the edge. Empty where none is declared.
+        /// </summary>
+        public IReadOnlyList<int> SectionsBeyond(int signalNumber, IReadOnlyList<OccupancySection> sections) =>
+            topology.FindSignal(signalNumber) is not { } signal ? [] :
+            [.. sections
+                .Where(section => (signal.DrivesRight ? section.From : section.To) == signal.Coordinate)
+                .Select(section => section.Number)];
+
+        /// <summary>
         /// The stretch on the near side of a signal that runs in from the edge of the layout — the
         /// track a train stands on once the previous station has offered it but before it has been
         /// let into the station. The mirror of <c>SectionBeyond</c>, and null in the same way: a

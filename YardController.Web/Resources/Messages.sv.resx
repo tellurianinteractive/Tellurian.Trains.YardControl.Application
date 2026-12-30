@@ -144,6 +144,15 @@
   <data name="RouteQueuedCancelled" xml:space="preserve">
     <value>Köad tågväg till signal {0} avbruten</value>
   </data>
+  <data name="RouteAwaitsPoints" xml:space="preserve">
+    <value>Tågväg {0}-{1} väntar på växlar: {2}</value>
+  </data>
+  <data name="ShuntingRouteAwaitsPoints" xml:space="preserve">
+    <value>Växlingsväg {0}-{1} väntar på växlar: {2}</value>
+  </data>
+  <data name="AwaitedPoints" xml:space="preserve">
+    <value>Väntar på växlar</value>
+  </data>
   <data name="QueuedRoutes" xml:space="preserve">
     <value>Köade tågvägar</value>
   </data>

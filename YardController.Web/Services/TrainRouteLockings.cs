@@ -10,11 +10,21 @@ public sealed partial class TrainRouteLockings(ILogger<TrainRouteLockings> logge
     private readonly List<TrainRouteCommand> _currentTrainRouteCommands = [];
     private readonly Dictionary<int, IReadOnlyList<PointCommand>> _shuntingAreaLocks = [];
     private HashSet<int> _shunterOwnedPoints = [];
+    // Replaced, never changed, since the diagram reads it from other threads.
+    private IReadOnlyList<TrainRouteCommand> _routesBeingSet = [];
 
     public IEnumerable<PointLock> PointLocks => _pointLocks.AsReadOnly();
     /// <summary>How many routes wait for others to be cleared. The input pipeline holds the queue and says so here.</summary>
     public int QueuedRouteCount { get; internal set; }
     public IReadOnlyList<TrainRouteCommand> CurrentRoutes => _currentTrainRouteCommands.AsReadOnly();
+    /// <summary>
+    /// The current routes whose locks are reserved but not committed: their points are held, but not
+    /// all are reported in position, so no signal along them may show go.
+    /// </summary>
+    public IReadOnlyList<TrainRouteCommand> RoutesBeingSet => _routesBeingSet;
+    /// <summary>The current routes that are set, which a train may run.</summary>
+    public IEnumerable<TrainRouteCommand> StandingRoutes => _currentTrainRouteCommands.Where(route => !IsBeingSet(route));
+    public bool IsBeingSet(TrainRouteCommand route) => _routesBeingSet.Contains(route);
     public IEnumerable<PointCommand> PointCommands => _pointLocks.Select(pl => pl.PointCommand);
 
     /// <summary>
@@ -87,6 +97,7 @@ public sealed partial class TrainRouteLockings(ILogger<TrainRouteLockings> logge
             }
 
             _currentTrainRouteCommands.Remove(existingRoute);
+            EndBeingSet(existingRoute);
 
             var routePointCount = 0;
             foreach (var pointCommand in existingRoute.PointCommands)
@@ -112,6 +123,7 @@ public sealed partial class TrainRouteLockings(ILogger<TrainRouteLockings> logge
         {
             foreach (var pointCommand in trainRouteCommand.PointCommands) { ReserveLock(pointCommand); }
             _currentTrainRouteCommands.Add(trainRouteCommand);
+            _routesBeingSet = [.. _routesBeingSet, trainRouteCommand];
             LogRouteLocksReserved(trainRouteCommand);
         }
     }
@@ -120,12 +132,14 @@ public sealed partial class TrainRouteLockings(ILogger<TrainRouteLockings> logge
         if (trainRouteCommand.IsSet)
             foreach (var pointCommand in trainRouteCommand.PointCommands)
                 CommitLock(pointCommand);
+        EndBeingSet(trainRouteCommand);
         LogRouteLocksCommitted(trainRouteCommand);
     }
 
 
     public void ReleaseAllLocks()
     {
+        _routesBeingSet = [];
         if (_currentTrainRouteCommands.Count > 0)
         {
             var count = _currentTrainRouteCommands.Count;
@@ -144,6 +158,9 @@ public sealed partial class TrainRouteLockings(ILogger<TrainRouteLockings> logge
         }
 
     }
+
+    private void EndBeingSet(TrainRouteCommand route) =>
+        _routesBeingSet = [.. _routesBeingSet.Where(other => other != route)];
 
     private void ReserveLock(PointCommand command)
     {

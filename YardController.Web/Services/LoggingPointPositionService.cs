@@ -92,7 +92,8 @@ public sealed class LoggingPointPositionService : IPointPositionService, IDispos
 
     private void OnRouteChanged(TrainRouteResult result)
     {
-        if (result.ResultType == TrainRouteResultType.Set)
+        // The route is not set until its points are reported, so this is where the report is simulated.
+        if (result.ResultType == TrainRouteResultType.BeingSet)
         {
             foreach (var point in result.Route.PointCommands)
             {

@@ -551,7 +551,7 @@ public class NumericKeypadControllerInputTests
     }
 
     [TestMethod]
-    public async Task VerifyMainRouteToOutboundMainSignal_KeepsToSignalAtStop()
+    public async Task VerifyMainRouteToLastOutboundMainSignal_SetsToSignalToGo()
     {
         var yardData = ServiceProvider.GetRequiredService<TestYardDataService>();
         var keyReader = ServiceProvider.GetRequiredService<IKeyReader>() as TestKeyReader;
@@ -578,11 +578,10 @@ public class NumericKeypadControllerInputTests
         await Sut.StartAsync(default);
         await Task.Delay(200, default);
 
-        // FROM signal 21 should be Go; the TO signal ends the route and is never sent Go
         Assert.IsTrue(yardController!.SignalCommands.Any(c => c.SignalNumber == 21 && c.State == SignalState.Go),
             "FROM signal 21 should be set to Go");
-        Assert.IsFalse(yardController.SignalCommands.Any(c => c.SignalNumber == 31 && c.State == SignalState.Go),
-            "TO signal 31 ends the route and must stay at stop");
+        Assert.IsTrue(yardController.SignalCommands.Any(c => c.SignalNumber == 31 && c.State == SignalState.Go),
+            "TO signal 31 lets the train out on the line, and no stretch beyond it is occupied");
         await Sut.StopAsync(default);
     }
 

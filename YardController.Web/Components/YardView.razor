@@ -294,6 +294,11 @@
         var queuedEntries = string.Join(", ", _queuedRoutes.Select(q =>
             $"""<tspan fill="{(q.State.IsShunting ? EbicosColours.Yellow : EbicosColours.Green)}">{System.Web.HttpUtility.HtmlEncode(FormatQueuedRoute(q.FromSignal, q.ToSignal, q.TrainNumber))}</tspan>"""));
         var queuedText = _queuedRoutes.Count > 0 ? $"{queuedLabel} {queuedEntries}" : queuedLabel;
+        // Routes still waiting for their points come first on the line, each with the points it waits for.
+        var awaitingEntries = string.Join(", ", Lockings.RoutesBeingSet.Select(route =>
+            $"""<tspan fill="{(route.State.IsShunting ? EbicosColours.Yellow : EbicosColours.Green)}">{System.Web.HttpUtility.HtmlEncode(FormatRouteBeingSet(route))}</tspan>"""));
+        if (awaitingEntries.Length > 0)
+            queuedText = $"{System.Web.HttpUtility.HtmlEncode(Messages.AwaitedPoints)}: {awaitingEntries}{(_queuedRoutes.Count > 0 ? $" – {queuedText}" : "")}";
     }
     @((MarkupString)$"""<text x="{ViewBoxWidth / 2}" y="{ViewBoxHeight + (TitleFontSize + 8) * 2}" text-anchor="middle" fill="{EbicosColours.Grey}" font-size="{TitleFontSize - 2}" font-family="sans-serif">{queuedText}</text>""")
     @* Razor reserves <text> inside a code block, so this line is always rendered and simply
@@ -408,7 +413,7 @@
         RecomputeOccupancySectionLinks();
 
         // Restore route links from surviving singleton state (e.g. after language change page reload)
-        foreach (var route in LockingsManager.GetForStation(StationName).CurrentRoutes)
+        foreach (var route in Lockings.StandingRoutes.ToList())
         {
             var links = FindRouteLinks(route);
             if (links.Count > 0)
@@ -568,7 +573,7 @@
     /// the route link keys, so they are read from the active routes.
     /// </summary>
     private bool IsOnShuntingRoute(int signalNumber) =>
-        LockingsManager.GetForStation(StationName).CurrentRoutes
+        Lockings.StandingRoutes
             .Any(r => r.State == TrainRouteState.SetShunting && r.IntermediateSignals.Contains(signalNumber));
 
     /// <summary>Length along the track of a signal symbol, which a main dwarf signal doubles.</summary>
@@ -642,6 +647,15 @@
         return (anchor.X + Math.Sin(radians) * TrainNumberOffset, anchor.Y - Math.Cos(radians) * TrainNumberOffset);
     }
 
+    private TrainRouteLockings Lockings => LockingsManager.GetForStation(StationName);
+
+    private string FormatRouteBeingSet(TrainRouteCommand route)
+    {
+        var awaited = route.PointsAwaited(_pointsByNumber, number => PointPositionService.GetPosition(StationName, number));
+        var name = FormatQueuedRoute(route.FromSignal, route.ToSignal, null);
+        return awaited.Count == 0 ? name : $"{name} ({string.Join(", ", awaited)})";
+    }
+
     private string FormatQueuedRoute(int fromSignal, int toSignal, string? trainNumber)
     {
         var effective = trainNumber ?? (
@@ -698,7 +712,8 @@
         {
             _selectedFromSignal = null;
             _pendingClearSignal = signalName;
-            var isShuntingRoute = _shuntingRouteLinks.ContainsKey(routeFromHere);
+            var isShuntingRoute = _shuntingRouteLinks.ContainsKey(routeFromHere)
+                || Lockings.RoutesBeingSet.Any(r => (r.FromSignal, r.ToSignal) == routeFromHere && r.State.IsShunting);
             SetFeedback(RouteMessages.ConfirmClear(isShuntingRoute, routeFromHere.from, routeFromHere.to), StatusSubject.Releasing);
             StartPendingClearTimer();
             return;
@@ -761,15 +776,24 @@
     private (int from, int to) FindActiveRouteAt(int signalNumber)
     {
         var route = _routeLinks.Keys.FirstOrDefault(k => k.from == signalNumber || k.to == signalNumber);
-        return route != default ? route : _shuntingRouteLinks.Keys.FirstOrDefault(k => k.from == signalNumber || k.to == signalNumber);
+        if (route == default) route = _shuntingRouteLinks.Keys.FirstOrDefault(k => k.from == signalNumber || k.to == signalNumber);
+        return route != default ? route : FindRouteBeingSet(r => r.FromSignal == signalNumber || r.ToSignal == signalNumber);
     }
 
     private (int from, int to) FindActiveRouteFrom(int signalNumber)
     {
         if (signalNumber <= 0) return default;
         var route = _routeLinks.Keys.FirstOrDefault(k => k.from == signalNumber);
-        return route != default ? route : _shuntingRouteLinks.Keys.FirstOrDefault(k => k.from == signalNumber);
+        if (route == default) route = _shuntingRouteLinks.Keys.FirstOrDefault(k => k.from == signalNumber);
+        return route != default ? route : FindRouteBeingSet(r => r.FromSignal == signalNumber);
     }
+
+    /// <summary>
+    /// A route waiting for its points is not drawn, but it is given up the way a set route is cleared.
+    /// Without that, a point that never reports would hold the route with no way out on a tablet.
+    /// </summary>
+    private (int from, int to) FindRouteBeingSet(Func<TrainRouteCommand, bool> predicate) =>
+        Lockings.RoutesBeingSet.FirstOrDefault(predicate) is { } route ? (route.FromSignal, route.ToSignal) : default;
 
     /// <summary>
     /// True for the destination signal of an active route that no other signal follows, and only
@@ -781,7 +805,7 @@
     {
         if (signalNumber <= 0 || !_terminalSignals.Contains(signalNumber)) return false;
         if (IsBufferStop(signalNumber.ToString()) || IsFictitious(signalNumber.ToString())) return false;
-        var route = LockingsManager.GetForStation(StationName).CurrentRoutes.FirstOrDefault(r => r.ToSignal == signalNumber);
+        var route = Lockings.StandingRoutes.FirstOrDefault(r => r.ToSignal == signalNumber);
         if (route is null) return false;
         return Role == OperatorRole.Dispatcher || route.IsWithinShuntingAreas(_releasedAreas, _pointsByNumber);
     }
@@ -834,6 +858,10 @@
         {
             switch (result.ResultType)
             {
+                case TrainRouteResultType.BeingSet:
+                    if (!string.IsNullOrEmpty(result.Message))
+                        SetFeedback(result, result.Message, result.Route.State.IsShunting ? StatusSubject.ShuntingRoute : StatusSubject.TrainRoute);
+                    break;
                 case TrainRouteResultType.Set:
                     var links = FindRouteLinks(result.Route);
                     if (result.Route.State == TrainRouteState.SetShunting)

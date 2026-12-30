@@ -4,6 +4,8 @@ public interface ITrainRouteNotificationService
 {
     event Action<TrainRouteResult>? RouteChanged;
 
+    /// <summary>The route's points are commanded and locked; it is set when all are reported in position.</summary>
+    void NotifyRouteBeingSet(string stationName, TrainRouteCommand route, string message, OperatorRole? audience = null);
     void NotifyRouteSet(string stationName, TrainRouteCommand route, string message, OperatorRole? audience = null);
     void NotifyRouteRejected(string stationName, TrainRouteCommand route, string reason, OperatorRole? audience = null);
     void NotifyRouteCancelling(string stationName, TrainRouteCommand route, string message, OperatorRole? audience = null);
@@ -28,6 +30,7 @@ public record TrainRouteResult(
 
 public enum TrainRouteResultType
 {
+    BeingSet,
     Set,
     Rejected,
     Cancelling,

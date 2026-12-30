@@ -386,7 +386,7 @@ public sealed partial class PanelControllerInputs : BackgroundService
         if (parameters.Count < 2) return null;
         if (!int.TryParse(parameters[0], out var from) || !int.TryParse(parameters[^1], out var to)) return null;
 
-        var standing = _lockingsManager.GetForStation(_station).CurrentRoutes
+        var standing = _lockingsManager.GetForStation(_station).StandingRoutes
             .FirstOrDefault(r => r.FromSignal == from && r.ToSignal == to);
         if (standing is null) return null;
 

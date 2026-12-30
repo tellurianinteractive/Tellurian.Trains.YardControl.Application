@@ -6,6 +6,11 @@ public sealed class TrainRouteNotificationService : ITrainRouteNotificationServi
 {
     public event Action<TrainRouteResult>? RouteChanged;
 
+    public void NotifyRouteBeingSet(string stationName, TrainRouteCommand route, string message, OperatorRole? audience = null)
+    {
+        RouteChanged?.Invoke(new TrainRouteResult(stationName, route, TrainRouteResultType.BeingSet, message, Audience: audience));
+    }
+
     public void NotifyRouteSet(string stationName, TrainRouteCommand route, string message, OperatorRole? audience = null)
     {
         RouteChanged?.Invoke(new TrainRouteResult(stationName, route, TrainRouteResultType.Set, message, Audience: audience));
