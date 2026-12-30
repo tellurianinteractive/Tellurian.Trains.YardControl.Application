@@ -2,7 +2,7 @@
 
 **Drawing and editing a station in the web page instead of in its text file**
 
-Status: proposal, nothing implemented · Applies to: `YardController.Model`, `YardController.Web`
+Status: proposal, stage 1 (§13) implemented · Applies to: `YardController.Model`, `YardController.Web`
 
 ---
 
@@ -191,7 +191,7 @@ These are where design mode saves most work, because each is one action here and
 | Renumber a signal | Routes, including composite ones |
 | Delete a point or signal | Lists what refers to it, and asks before removing those too |
 
-Three things need care:
+Four things need care:
 
 - **The edges.** Column 0 and the last column are where track leaves the station. An edit that moves
   either changes what counts as an edge, and with it stretches, buffer stops and train numbers. The
@@ -199,6 +199,9 @@ Three things need care:
 - **Intermediate coordinates.** A track line names only some of the coordinates along a row; the
   rest are filled in when it is read. Moving one that is not written out means writing it out first.
 - **Left to right.** A move that would turn a link the other way round is refused.
+- **Diagonals.** A row or column inserted through a diagonal changes its slope, and a route never turns
+  more than 45 degrees from one link to the next. One inserted row can leave up to 78 of the 228 routes
+  of Munkeröd without a path, and derived routes may choose another way. See Q7.
 
 ### 7.3 Undo
 
@@ -210,19 +213,17 @@ Every action is one step, however many lines it changed. Undo and redo are in th
 ## 8. Checking the draft
 
 The draft is read by the real `UnifiedStationParser` after every edit, so design mode and the running
-yard cannot understand a file differently. Two things are missing today:
-
-- The parser's warnings go **only to the log**. They must also be returned, with line number and,
-  where there is one, the coordinate.
-- A line that cannot be understood in `[Points]`, `[Signals]`, `[Labels]` or `[Gaps]` has no warning
-  of its own. It needs one.
+yard cannot understand a file differently. `Read()` returns every warning with its line number and,
+where there is one, the coordinate, and never throws for a faulty file. A line that cannot be understood
+has a warning in every section that describes the yard, and a point or signal number used twice is an
+error, since the station does not load with one.
 
 The route checks in `YardDataService.ValidateConsistency` are private to it and must be moved to where
 both can use them.
 
-Reading a whole station after every edit may be too slow for a large one: Munkeröd has 228 routes and
-88 stretches. This is to be measured in stage 1. If it is slow, the diagram is updated at once and
-the checks follow after a short pause.
+Reading a whole station after every edit is fast enough. Measured in a Release build on the
+development Mac, the median is 9 ms for Munkeröd and 16 ms for Öxnered, which is the slowest. The edit
+itself takes about a millisecond.
 
 ---
 
@@ -259,8 +260,10 @@ as well as by the page. It is meant to be on while building and off during a mee
 | Component | Project | Responsibility |
 |---|---|---|
 | `StationDocument` | Model | The lines of a station file, which object each describes, and the edit operations. Immutable: an edit gives a new document, which makes undo a list of documents. |
+| `StationDocumentHistory` | Model | The current document, undo and redo. |
+| `StationReading` | Model | The station read from a document, its problems, and the line each object came from. |
 | `StationDiagnostic` | Model | One problem: severity, message, line number, coordinate. |
-| `StationDesignSession` | Web, scoped | The draft of one page: current document, undo and redo, selection, problems. |
+| `StationDesignSession` | Web, scoped | The draft of one page: its `StationDocumentHistory`, selection, problems. |
 | `StationFileStore` | Web, singleton | Reads and writes station files, keeps backups, detects changes on disk, and enforces D4 and D5. |
 | `Design.razor` | Web | The page: toolbar, properties, problem list. |
 | `DesignView.razor` | Web | The diagram, with tools and selection. |
@@ -295,6 +298,7 @@ Q1 (line-by-line editing) and Q5 (existing or new stations) are answered; see D1
 | Q3 | Who may design? | Anyone on the network, but only where `AllowDesign` is on. |
 | Q4 | Should design mode create new stations? That also means adding them to `appsettings.json`. | Yes, but after stage 3. |
 | Q6 | How many backups are kept, and where? | The latest ten, in a `Backup` folder beside the station files. |
+| Q7 | What happens to diagonals when a row or column is inserted through them? | To be decided in stage 3. Either the designer is told how many routes lose their path before accepting, or a diagonal is kept at 45 degrees by adding a level piece. |
 
 ---
 
@@ -304,7 +308,7 @@ Each stage is usable on its own.
 
 | Stage | Content | Done when |
 |---|---|---|
-| 1 | `StationDocument`, diagnostics from the parser, line numbers | An unedited document gives back all four station files byte for byte, and tests show that each edit changes only the expected lines |
+| 1 ✔ | `StationDocument`, diagnostics from the parser, line numbers | An unedited document gives back all four station files byte for byte, and tests show that each edit changes only the expected lines |
 | 2 | The page, selection, right-click, properties, undo, Apply, backup, `AllowDesign` | Addresses, types and directions can be changed without opening the text file |
 | 3 | Drawing track, points, signals and labels; moving, renumbering, inserting rows and columns | A small station such as Steinsnes can be drawn from an empty grid, except its stretches and routes |
 | 4 | Stretches, crossings, slips, platforms, gaps, uncontrolled track | The diagram of Munkeröd and Öxnered can be fully edited |

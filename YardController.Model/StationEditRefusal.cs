@@ -1,0 +1,20 @@
+namespace Tellurian.Trains.YardController.Model;
+
+/// <summary>Why an edit of a station cannot be made.</summary>
+public enum StationEditRefusal
+{
+    /// <summary>Nothing in the station has the coordinate or number to be changed.</summary>
+    NotFound,
+    /// <summary>There is already track at the coordinate to move to.</summary>
+    CoordinateOccupied,
+    /// <summary>A link would run from right to left.</summary>
+    RunsBackwards,
+    /// <summary>A link along a row would run over coordinates of other track.</summary>
+    RunsOverOtherTrack,
+    /// <summary>The row or column holds more than track running straight through it.</summary>
+    RowOrColumnInUse,
+    /// <summary>Another point or signal already has the number.</summary>
+    NumberTaken,
+    /// <summary>The number is not one that can be used.</summary>
+    InvalidNumber
+}

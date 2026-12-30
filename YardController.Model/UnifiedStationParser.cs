@@ -1,4 +1,5 @@
-﻿using System.Globalization;
+﻿using System.Collections;
+using System.Globalization;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -15,6 +16,9 @@ namespace Tellurian.Trains.YardController.Model;
 public partial class UnifiedStationParser
 {
     private readonly ILogger _logger;
+
+    /// <summary>Set while a file is read by <see cref="Read"/>, which wants to know what came from where.</summary>
+    private StationReadingLog? ReadingLog => _logger as StationReadingLog;
 
     public UnifiedStationParser(ILogger? logger = null)
     {
@@ -69,9 +73,24 @@ public partial class UnifiedStationParser
     [GeneratedRegex(@"^(\d+\.\d+(?:,\d+\.\d+)+):([uoUO])$")]
     private static partial Regex PlatformPattern();
 
-    // Section header pattern
-    [GeneratedRegex(@"^\[(\w+)\]$")]
-    private static partial Regex SectionPattern();
+    /// <summary>
+    /// Reads a station file that may be faulty, as one being edited often is. Nothing wrong with
+    /// the file makes it throw: what is found is returned as diagnostics, and logged as well.
+    /// </summary>
+    public StationReading Read(string content)
+    {
+        var reading = new StationReadingLog(_logger);
+        UnifiedStationData? data = null;
+        try
+        {
+            data = new UnifiedStationParser(reading).Parse(content);
+        }
+        catch (Exception ex) when (ex is FormatException or OverflowException or ArgumentException)
+        {
+            reading.AddError(ex.Message);
+        }
+        return new StationReading(data, reading.Diagnostics, reading.LineNumbers);
+    }
 
     public UnifiedStationData Parse(string content)
     {
@@ -95,10 +114,7 @@ public partial class UnifiedStationParser
         int lockAddressOffset = 0;
         int lockReleaseDelaySeconds = 0;
 
-        var lines = content.Split('\n');
-        var currentSection = "";
         var name = "";
-        var isFirstLine = true;
 
         // Collect translation lines for deferred parsing
         var translationLines = new List<string>();
@@ -107,102 +123,94 @@ public partial class UnifiedStationParser
         int turntableStartTrack = 0, turntableEndTrack = 0, turntableOffset = 0;
         bool hasTurntableTracks = false;
 
-        foreach (var rawLine in lines)
+        // What each line adds to these is what was read from it.
+        IList[] itemsByKind =
+        [
+            pointDefinitions, points, crossings, signalDefinitions, signalAddresses, labels, gaps,
+            platforms, shuntingAreas, occupancySections, trainRoutes
+        ];
+        var itemsRead = new int[itemsByKind.Length];
+
+        foreach (var (lineNumber, section, line) in StationLine.ReadAll(content.Split('\n')))
         {
-            var line = rawLine.Trim();
+            ReadingLog?.CurrentLine = lineNumber;
 
-            // Skip empty lines and comments
-            if (string.IsNullOrWhiteSpace(line)) continue;
-            if (line.StartsWith('\'')) continue;
-
-            // First non-comment line is the station name
-            if (isFirstLine)
+            switch (section)
             {
-                name = line;
-                isFirstLine = false;
-                continue;
-            }
+                case StationSection.Name:
+                    name = line;
+                    break;
 
-            // Check for section header
-            var sectionMatch = SectionPattern().Match(line);
-            if (sectionMatch.Success)
-            {
-                // If leaving translations section, parse collected lines
-                if (currentSection == "TRANSLATIONS" && translationLines.Count > 0)
-                {
-                    translations = ParseTranslationLines(translationLines);
-                }
-
-                currentSection = sectionMatch.Groups[1].Value.ToUpperInvariant();
-                continue;
-            }
-
-            switch (currentSection)
-            {
-                case "TRACKS":
+                case StationSection.Tracks:
                     ParseTrackLine(line, graph, forcedNecessary);
                     break;
 
-                case "POINTS":
+                case StationSection.Points:
                     ParsePointLine(line, graph, pointDefinitions, points, crossings, ref lockAddressOffset);
                     break;
 
-                case "SIGNALS":
+                case StationSection.Signals:
                     ParseSignalLine(line, signalDefinitions, signalAddresses);
                     break;
 
-                case "LABELS":
+                case StationSection.Labels:
                     ParseLabelLine(line, labels);
                     break;
 
-                case "GAPS":
+                case StationSection.Gaps:
                     ParseGapLine(line, graph, gaps);
                     break;
 
-                case "PLATFORMS":
+                case StationSection.Platforms:
                     ParsePlatformLine(line, platforms);
                     break;
 
-                case "SETTINGS":
+                case StationSection.Settings:
                     ParseSettingsLine(line, ref lockAddressOffset, ref lockReleaseDelaySeconds);
                     break;
 
-                case "TRANSLATIONS":
+                case StationSection.Translations:
                     translationLines.Add(line);
                     break;
 
-                case "TURNTABLE":
+                case StationSection.Turntable:
                     ParseTurntableLine(line, ref turntableStartTrack, ref turntableEndTrack, ref turntableOffset, ref hasTurntableTracks);
                     break;
 
 
-                case "HIDDENPOINTS":
+                case StationSection.HiddenPoints:
                     ParseHiddenPointLine(line, points, ref lockAddressOffset);
                     break;
 
-                case "BUTTONS":
+                case StationSection.Buttons:
                     buttonLines.Add(line);
                     break;
 
-                case "SHUNTINGAREAS":
+                case StationSection.ShuntingAreas:
                     ParseShuntingAreaLine(line, shuntingAreas);
                     break;
 
-                case "OCCUPANCYSECTIONS":
+                case StationSection.OccupancySections:
                     ParseOccupancySectionLine(line, occupancySections);
                     break;
 
-                case "ROUTES":
+                case StationSection.Routes:
                     ParseRouteLine(line, trainRoutes, graph, pointDefinitions, signalDefinitions);
                     break;
             }
-        }
 
-        // Handle translations if we're still in that section at EOF
-        if (currentSection == "TRANSLATIONS" && translationLines.Count > 0 && translations is null)
-        {
-            translations = ParseTranslationLines(translationLines);
+            if (ReadingLog is not null)
+            {
+                for (var kind = 0; kind < itemsByKind.Length; kind++)
+                {
+                    for (; itemsRead[kind] < itemsByKind[kind].Count; itemsRead[kind]++)
+                        ReadingLog.SetLine(itemsByKind[kind][itemsRead[kind]]!, lineNumber);
+                }
+            }
         }
+        ReadingLog?.CurrentLine = null;
+
+        if (translationLines.Count > 0) translations = ParseTranslationLines(translationLines);
 
         // Create turntable tracks if both Tracks and Offset were specified
         if (hasTurntableTracks && turntableOffset > 0)
@@ -211,6 +219,7 @@ public partial class UnifiedStationParser
                 turntableTracks.Add(new TurntableTrack(number, number + turntableOffset));
         }
 
+        ValidateNumbers(points, signalDefinitions);
         ValidateBufferStops(graph, signalDefinitions);
         ValidatePlatforms(graph, platforms);
 
@@ -256,80 +265,21 @@ public partial class UnifiedStationParser
 
     private void ParseTrackLine(string line, TrackGraph graph, HashSet<GridCoordinate> forcedNecessary)
     {
-        var coordMatches = CoordinateWithMarkerPattern().Matches(line);
-        GridCoordinate? previousCoord = null;
-        var previousGroup = 0;
+        var track = TrackLine.Parse(line);
+        if (track.Stops.Count < 2) LogMalformedTrackLine(line);
 
-        foreach (Match match in coordMatches)
+        forcedNecessary.UnionWith(track.Stops.Where(stop => stop.IsForced).Select(stop => stop.Coordinate));
+
+        foreach (var (first, second) in track.Stops.Zip(track.Stops.Skip(1)))
         {
-            var coord = GridCoordinate.Parse(match.Groups[1].Value);
-
-            // Coordinates inside one pair of parentheses belong to the same uncontrolled run;
-            // a link is uncontrolled when both its ends are in the same run.
-            var group = ParenthesisGroupAt(line, match.Index);
-            var uncontrolled = group > 0 && group == previousGroup;
-            previousGroup = group;
-            var hasForcedMarker = match.Groups[2].Success && match.Groups[2].Value == "!";
-
-            if (hasForcedMarker)
-            {
-                forcedNecessary.Add(coord);
-            }
-
-            if (previousCoord.HasValue)
-            {
-                if (previousCoord.Value.Column > coord.Column)
-                {
-                    LogDecreasingTrackLink(previousCoord.Value, coord);
-                }
-
-                // Auto-fill: if same row, generate all intermediate coordinates
-                if (previousCoord.Value.Row == coord.Row)
-                {
-                    var fromCol = previousCoord.Value.Column;
-                    var toCol = coord.Column;
-                    var step = fromCol < toCol ? 1 : -1;
-                    var row = previousCoord.Value.Row;
-
-                    for (var col = fromCol; col != toCol; col += step)
-                    {
-                        var nextCol = col + step;
-                        AddTrackLink(graph,
-                            new GridCoordinate(row, col),
-                            new GridCoordinate(row, nextCol), uncontrolled);
-                    }
-                }
-                else
-                {
-                    // Different rows = diagonal/bend, single link
-                    AddTrackLink(graph, previousCoord.Value, coord, uncontrolled);
-                }
-            }
-
-            previousCoord = coord;
+            if (first.Coordinate.Column > second.Coordinate.Column) LogDecreasingTrackLink(first.Coordinate, second.Coordinate);
         }
-    }
 
-    private static void AddTrackLink(TrackGraph graph, GridCoordinate from, GridCoordinate to, bool uncontrolled)
-    {
-        graph.TryAddLink(from, to);
-        if (uncontrolled && graph.GetLink(from, to) is { } link)
-            link.IsUncontrolled = true;
-    }
-
-    /// <summary>
-    /// Returns a number identifying the parenthesised run the position lies in, or 0 outside any.
-    /// </summary>
-    private static int ParenthesisGroupAt(string line, int index)
-    {
-        var group = 0;
-        var open = false;
-        for (var i = 0; i < index && i < line.Length; i++)
+        foreach (var (from, to, isUncontrolled) in track.Links)
         {
-            if (line[i] == '(') { group++; open = true; }
-            else if (line[i] == ')') open = false;
+            graph.TryAddLink(from, to);
+            if (isUncontrolled && graph.GetLink(from, to) is { } link) link.IsUncontrolled = true;
         }
-        return open ? group : 0;
     }
 
     #endregion
@@ -455,6 +405,8 @@ public partial class UnifiedStationParser
 
             return;
         }
+
+        LogMalformedPointLine(line);
     }
 
     private sealed record MotorAddress(int Address, char? SubPoint, AccessoryMessageKind MessageKind, int? FeedbackAddress, int? OtherEndAddress);
@@ -601,13 +553,21 @@ public partial class UnifiedStationParser
 
         // Format: pointNumber  @addresses [&<pos>:<slaves>...]
         var atIndex = line.IndexOf('@');
-        if (atIndex < 0) return;
+        if (atIndex < 0)
+        {
+            LogMalformedHiddenPointLine(line);
+            return;
+        }
 
         var numberPart = line[..atIndex].Trim();
         var addressPart = line[(atIndex + 1)..].Trim();
         var (cleanedAddresses, slaves) = SplitAddressAndSlaves(addressPart);
 
-        if (!int.TryParse(numberPart, out var pointNumber) || pointNumber <= 0) return;
+        if (!int.TryParse(numberPart, out var pointNumber) || pointNumber <= 0)
+        {
+            LogMalformedHiddenPointLine(line);
+            return;
+        }
 
         var point = ParsePointAddresses(pointNumber, cleanedAddresses, lockAddressOffset, isHidden: true);
         if (point is not null) points.Add(slaves is null ? point : point with { Slaves = slaves });
@@ -751,6 +711,7 @@ public partial class UnifiedStationParser
 
         foreach (var crossing in topology.Crossings)
         {
+            ReadingLog?.GoTo(crossing);
             var node = topology.Graph.GetNode(crossing.Coordinate);
             if (node is null)
             {
@@ -793,6 +754,7 @@ public partial class UnifiedStationParser
         for (var i = 0; i < routes.Count; i++)
         {
             var route = routes[i];
+            ReadingLog?.GoTo(route);
             List<PointCommand>? added = null;
 
             foreach (var (crossing, way) in topology.WaysLaidBy(route.PointCommands))
@@ -811,7 +773,11 @@ public partial class UnifiedStationParser
                 }
             }
 
-            if (added is not null) routes[i] = route with { PointCommands = [.. route.PointCommands, .. added] };
+            if (added is not null)
+            {
+                routes[i] = route with { PointCommands = [.. route.PointCommands, .. added] };
+                ReadingLog?.Replaced(route, routes[i]);
+            }
         }
     }
 
@@ -819,6 +785,24 @@ public partial class UnifiedStationParser
 
 
     #region Signal Parsing
+
+    /// <summary>
+    /// Points with addresses, and signals, are looked up by number once the station is loaded, so
+    /// a number used twice stops it from loading.
+    /// </summary>
+    private void ValidateNumbers(List<Point> points, List<SignalDefinition> signalDefinitions)
+    {
+        foreach (var point in points.GroupBy(point => point.Number).SelectMany(group => group.Skip(1)))
+        {
+            ReadingLog?.GoTo(point);
+            LogDuplicatePointNumber(point.Number);
+        }
+        foreach (var signal in signalDefinitions.GroupBy(signal => signal.Name).SelectMany(group => group.Skip(1)))
+        {
+            ReadingLog?.GoTo(signal);
+            LogDuplicateSignal(signal.Name, signal.Coordinate);
+        }
+    }
 
     /// <summary>
     /// A buffer stop stands where the track physically ends, so its coordinate must be a node
@@ -830,6 +814,7 @@ public partial class UnifiedStationParser
     {
         foreach (var signal in signalDefinitions.Where(s => s.Type.IsBufferStop))
         {
+            ReadingLog?.GoTo(signal);
             var node = graph.GetNode(signal.Coordinate);
             if (node is null || node.Degree != 1)
             {
@@ -847,7 +832,7 @@ public partial class UnifiedStationParser
     }
 
 
-    private static void ParseSignalLine(
+    private void ParseSignalLine(
         string line,
         List<SignalDefinition> signalDefinitions,
         List<SignalHardware> signalAddresses)
@@ -858,7 +843,11 @@ public partial class UnifiedStationParser
         var addressPart = atIndex >= 0 ? line[(atIndex + 1)..].Trim() : null;
 
         var signalMatch = SignalPattern().Match(signalPart);
-        if (!signalMatch.Success) return;
+        if (!signalMatch.Success)
+        {
+            LogMalformedSignalLine(line);
+            return;
+        }
 
         var coord = GridCoordinate.Parse(signalMatch.Groups[1].Value);
         var leftArrow = signalMatch.Groups[2].Value;
@@ -881,13 +870,23 @@ public partial class UnifiedStationParser
             if (addressPart.Contains(';'))
             {
                 var parts = addressPart.Split(';', StringSplitOptions.TrimEntries);
-                if (!int.TryParse(parts[0], out address)) return;
+                if (!int.TryParse(parts[0], out address))
+                {
+                    LogInvalidSignalAddress(addressPart, name, coord);
+                    return;
+                }
                 if (parts.Length > 1 && int.TryParse(parts[1], out var fb))
                     feedbackAddress = fb;
+                else
+                    LogInvalidSignalAddress(addressPart, name, coord);
             }
             else
             {
-                if (!int.TryParse(addressPart, out address)) return;
+                if (!int.TryParse(addressPart, out address))
+                {
+                    LogInvalidSignalAddress(addressPart, name, coord);
+                    return;
+                }
             }
 
             signalAddresses.Add(new SignalHardware(name, address, feedbackAddress));
@@ -898,7 +897,7 @@ public partial class UnifiedStationParser
 
     #region Label Parsing
 
-    private static void ParseLabelLine(string line, List<LabelDefinition> labels)
+    private void ParseLabelLine(string line, List<LabelDefinition> labels)
     {
         var labelMatch = LabelPattern().Match(line);
         if (labelMatch.Success)
@@ -908,16 +907,24 @@ public partial class UnifiedStationParser
             var end = GridCoordinate.Parse(labelMatch.Groups[3].Value);
             labels.Add(new LabelDefinition(text, start, end));
         }
+        else
+        {
+            LogMalformedLabelLine(line);
+        }
     }
 
     #endregion
 
     #region Gap Parsing
 
-    private static void ParseGapLine(string line, TrackGraph graph, List<GapDefinition> gaps)
+    private void ParseGapLine(string line, TrackGraph graph, List<GapDefinition> gaps)
     {
         var gapMatch = GapPattern().Match(line);
-        if (!gapMatch.Success) return;
+        if (!gapMatch.Success)
+        {
+            LogMalformedGapLine(line);
+            return;
+        }
 
         var coord = GridCoordinate.Parse(gapMatch.Groups[1].Value);
         GridCoordinate? linkEnd = null;
@@ -968,6 +975,7 @@ public partial class UnifiedStationParser
     {
         foreach (var platform in platforms)
         {
+            ReadingLog?.GoTo(platform);
             foreach (var (from, to) in platform.Coordinates.Zip(platform.Coordinates.Skip(1)))
             {
                 if (from == to)
@@ -1099,6 +1107,7 @@ public partial class UnifiedStationParser
 
         foreach (var section in sections)
         {
+            ReadingLog?.GoTo(section);
             if (!numbers.Add(section.Number))
                 LogDuplicateOccupancySectionNumber(section.Number);
 
@@ -1124,6 +1133,7 @@ public partial class UnifiedStationParser
             var ends = sections.SelectMany(section => new[] { section.From, section.To }).ToHashSet();
             foreach (var signal in topology.Signals)
             {
+                ReadingLog?.GoTo(signal);
                 if (graph.GetNode(signal.Coordinate) is null) continue;
                 if (!ends.Contains(signal.Coordinate))
                     LogSignalWithoutOccupancySection(signal.Name, signal.Coordinate);
@@ -1230,9 +1240,11 @@ public partial class UnifiedStationParser
         var payloadPart = colonIndex >= 0 ? routeLine[(colonIndex + 1)..].Trim() : null;
 
         var signals = signalPart.Split('-', StringSplitOptions.TrimEntries);
-        if (signals.Length != 2) return;
-        if (!int.TryParse(signals[0], out var fromSignal) || !int.TryParse(signals[1], out var toSignal))
+        if (signals.Length != 2 || !int.TryParse(signals[0], out var fromSignal) || !int.TryParse(signals[1], out var toSignal))
+        {
+            LogMalformedRouteLine(line);
             return;
+        }
 
         // Determine route type
         if (payloadPart is not null && payloadPart.Contains('.'))
@@ -1280,7 +1292,7 @@ public partial class UnifiedStationParser
         }
     }
 
-    private static void ParseCompositeRoute(
+    private void ParseCompositeRoute(
         int fromSignal,
         int toSignal,
         string payload,
@@ -1288,7 +1300,11 @@ public partial class UnifiedStationParser
         int? routeAddress)
     {
         var route = payload.Split('.', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        if (route.Length < 2) return;
+        if (route.Length < 2)
+        {
+            LogCompositeRouteWithoutParts(fromSignal, toSignal);
+            return;
+        }
 
         var pointCommands = new List<PointCommand>();
         var intermediateSignals = new List<int>();
@@ -1303,6 +1319,10 @@ public partial class UnifiedStationParser
                     pointCommands.AddRange(baseRoute.PointCommands);
                     intermediateSignals.AddRange(baseRoute.IntermediateSignals);
                 }
+                else
+                {
+                    LogCompositeRoutePartNotFound(fromSignal, toSignal, from, to);
+                }
             }
         }
 
@@ -1313,6 +1333,10 @@ public partial class UnifiedStationParser
                 IntermediateSignals = intermediateSignals,
                 Address = routeAddress
             });
+        }
+        else
+        {
+            LogCompositeRouteWithoutParts(fromSignal, toSignal);
         }
     }
 
@@ -1407,6 +1431,42 @@ public partial class UnifiedStationParser
         "g" => SignalType.FictitiousShunting,
         _ => SignalType.Default,
     };
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Malformed track line: {Line}")]
+    private partial void LogMalformedTrackLine(string line);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Malformed point line: {Line}")]
+    private partial void LogMalformedPointLine(string line);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Malformed hidden point line: {Line}")]
+    private partial void LogMalformedHiddenPointLine(string line);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Malformed signal line: {Line}")]
+    private partial void LogMalformedSignalLine(string line);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Malformed label line: {Line}")]
+    private partial void LogMalformedLabelLine(string line);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Malformed gap line: {Line}")]
+    private partial void LogMalformedGapLine(string line);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Malformed route line: {Line}")]
+    private partial void LogMalformedRouteLine(string line);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Invalid address '{Address}' for signal '{Signal}' at {Coordinate}")]
+    private partial void LogInvalidSignalAddress(string address, string signal, GridCoordinate coordinate);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Route {From}-{To} is made up of route {PartFrom}-{PartTo}, which is not declared before it")]
+    private partial void LogCompositeRoutePartNotFound(int from, int to, int partFrom, int partTo);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Route {From}-{To} is left out, since none of its parts sets any point")]
+    private partial void LogCompositeRouteWithoutParts(int from, int to);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Point {Point} is declared more than once")]
+    private partial void LogDuplicatePointNumber(int point);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Signal '{Signal}' at {Coordinate} is declared more than once")]
+    private partial void LogDuplicateSignal(string signal, GridCoordinate coordinate);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Track link {From}-{To} has decreasing column values.")]
     private partial void LogDecreasingTrackLink(GridCoordinate from, GridCoordinate to);

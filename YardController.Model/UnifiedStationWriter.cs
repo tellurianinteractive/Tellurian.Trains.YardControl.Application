@@ -343,9 +343,7 @@ public static class UnifiedStationWriter
                 written.Add(def.Label);
                 written.Add(pair.Label);
 
-                var line = FormatPointDef(def) + "-" + FormatPointCoord(pair);
-                if (pair.ExplicitEndIsStraight)
-                    line += "+";
+                var line = FormatPoints([def, pair]);
 
                 var number = ExtractPointNumber(def.Label);
                 if (pointsByNumber.TryGetValue(number, out var point))
@@ -361,9 +359,7 @@ public static class UnifiedStationWriter
                 // Single point
                 written.Add(def.Label);
 
-                var line = FormatPointDef(def) + $"-{def.ExplicitEnd}";
-                if (def.ExplicitEndIsStraight)
-                    line += "+";
+                var line = FormatPoints([def]);
 
                 var number = ExtractPointNumber(def.Label);
                 if (pointsByNumber.TryGetValue(number, out var point))
@@ -397,13 +393,12 @@ public static class UnifiedStationWriter
         return $"{def.SwitchPoint}({def.Label}{dirChar})";
     }
 
-    private static string FormatPointCoord(PointDefinition def)
-    {
-        var dirChar = def.Direction == DivergeDirection.Forward ? ">" : "<";
-        if (def.Direction == DivergeDirection.Backward)
-            return $"{def.SwitchPoint}({dirChar}{def.Label})";
-        return $"{def.SwitchPoint}({def.Label}{dirChar})";
-    }
+    /// <summary>
+    /// The geometry of a [Points] line: one point, or the two halves of a crossover, each of which
+    /// ends where the other has its switch point.
+    /// </summary>
+    internal static string FormatPoints(IReadOnlyList<PointDefinition> definitions) =>
+        $"{FormatPointDef(definitions[0])}-{(definitions.Count > 1 ? FormatPointDef(definitions[1]) : definitions[0].ExplicitEnd)}{(definitions[^1].ExplicitEndIsStraight ? "+" : "")}";
 
     private static string FormatAddresses(Point point) =>
         point.StraightAddresses.SequenceEqual(point.DivergingAddresses)
@@ -432,10 +427,11 @@ public static class UnifiedStationWriter
     /// Formats slave clauses for the point (including the leading two-space separator),
     /// or returns an empty string if there are none. Output ordering: + position first, then -.
     /// </summary>
-    private static string FormatSlaves(Point point)
+    private static string FormatSlaves(Point point) => FormatCoupledPoints(point.Slaves ?? []);
+
+    internal static string FormatCoupledPoints(IReadOnlyList<SlaveCommand> slaves)
     {
-        if (point.Slaves is null || point.Slaves.Count == 0) return string.Empty;
-        var byMaster = point.Slaves
+        var byMaster = slaves
             .GroupBy(s => s.WhenMaster)
             .OrderBy(g => g.Key == PointPosition.Straight ? 0 : 1);
         var sb = new StringBuilder();
@@ -462,43 +458,48 @@ public static class UnifiedStationWriter
 
         foreach (var def in signalDefs)
         {
-            var dirChar = def.DrivesRight ? ">" : "<";
-            var typeChar = def.Type switch
-            {
-                SignalType.Hidden => "x",
-                SignalType.OutboundMain => "u",
-                SignalType.InboundMain => "i",
-                SignalType.MainDwarf => "h",
-                SignalType.ShuntingDwarf => "d",
-                SignalType.BufferStop => "s",
-                SignalType.Fictitious => "f",
-                SignalType.FictitiousShunting => "g",
-                _ => ""
-            };
-
-            string line;
-            if (def.DrivesRight)
-            {
-                var labelPart = def.Label is not null ? $"[{def.Label}]" : "";
-                line = $"{def.Coordinate}:{def.Name}{labelPart}{dirChar}:{typeChar}";
-            }
-            else
-            {
-                var labelPart = def.Label is not null ? $"[{def.Label}]" : "";
-                line = $"{def.Coordinate}:{dirChar}{def.Name}{labelPart}:{typeChar}";
-            }
-
-            if (addressMap.TryGetValue(def.Name, out var hw))
-            {
-                line += $"  @{hw.Address}";
-                if (hw.FeedbackAddress.HasValue)
-                    line += $";{hw.FeedbackAddress.Value}";
-            }
-
-            sb.AppendLine(line);
+            sb.AppendLine(FormatSignal(def, addressMap.GetValueOrDefault(def.Name)));
         }
 
         sb.AppendLine();
+    }
+
+    internal static string FormatSignal(SignalDefinition def, SignalHardware? hardware)
+    {
+        var dirChar = def.DrivesRight ? ">" : "<";
+        var typeChar = def.Type switch
+        {
+            SignalType.Hidden => "x",
+            SignalType.OutboundMain => "u",
+            SignalType.InboundMain => "i",
+            SignalType.MainDwarf => "h",
+            SignalType.ShuntingDwarf => "d",
+            SignalType.BufferStop => "s",
+            SignalType.Fictitious => "f",
+            SignalType.FictitiousShunting => "g",
+            _ => ""
+        };
+
+        string line;
+        if (def.DrivesRight)
+        {
+            var labelPart = def.Label is not null ? $"[{def.Label}]" : "";
+            line = $"{def.Coordinate}:{def.Name}{labelPart}{dirChar}:{typeChar}";
+        }
+        else
+        {
+            var labelPart = def.Label is not null ? $"[{def.Label}]" : "";
+            line = $"{def.Coordinate}:{dirChar}{def.Name}{labelPart}:{typeChar}";
+        }
+
+        if (hardware is not null)
+        {
+            line += $"  @{hardware.Address}";
+            if (hardware.FeedbackAddress.HasValue)
+                line += $";{hardware.FeedbackAddress.Value}";
+        }
+
+        return line;
     }
 
     private static void WriteLabels(StringBuilder sb, IReadOnlyList<LabelDefinition> labels)
@@ -507,9 +508,14 @@ public static class UnifiedStationWriter
 
         sb.AppendLine("[Labels]");
         foreach (var label in labels)
-            sb.AppendLine(CultureInfo.InvariantCulture, $"{label.Start}[{label.Text}]{label.End}");
+            sb.AppendLine(FormatLabel(label));
         sb.AppendLine();
     }
+
+    internal static string FormatLabel(LabelDefinition label) => $"{label.Start}[{label.Text}]{label.End}";
+
+    internal static string FormatPlatform(PlatformDefinition platform) =>
+        $"{string.Join(',', platform.Coordinates)}:{(platform.Side == PlatformSide.Over ? 'o' : 'u')}";
 
     private static void WritePlatforms(StringBuilder sb, IReadOnlyList<PlatformDefinition> platforms)
     {
@@ -517,7 +523,7 @@ public static class UnifiedStationWriter
 
         sb.AppendLine("[Platforms]");
         foreach (var platform in platforms)
-            sb.AppendLine(CultureInfo.InvariantCulture, $"{string.Join(',', platform.Coordinates)}:{(platform.Side == PlatformSide.Over ? 'o' : 'u')}");
+            sb.AppendLine(FormatPlatform(platform));
         sb.AppendLine();
     }
 

@@ -217,7 +217,12 @@ public sealed partial class YardDataService : IYardDataService, IDisposable
             {
                 filePath = filePath.AsSpelledOnDisk();
                 var content = await File.ReadAllTextAsync(filePath);
-                var data = _unifiedParser.Parse(content);
+                var reading = _unifiedParser.Read(content);
+                if (reading.Data is not { } data)
+                {
+                    var fault = reading.Diagnostics[^1];
+                    throw new FormatException(fault.LineNumber is { } line ? $"Line {line}: {fault.Message}" : fault.Message);
+                }
                 data = await DeriveOccupancySectionsIfMissingAsync(stationName, filePath, content, data);
                 occupancySections = data.OccupancySections;
                 topology = data.Topology;

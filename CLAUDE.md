@@ -210,6 +210,25 @@ Offset:196
 21-31:1+,3+  @500                        ' route with hardware address
 ```
 
+### Editing a Station File
+
+`StationDocument` edits a station file line by line, for the design mode specified in
+`Specifications/DesignMode.md`: an edit changes the lines it concerns and leaves comments, order and
+everything else as written. `UnifiedStationWriter.Write` is not used for this, since it loses comments,
+`[Buttons]` and uncontrolled track; only its `Format…` methods for single lines are. The document is
+immutable and `StationDocumentHistory` gives undo and redo.
+
+- What a line's numbers mean depends on its section, and `StationLineEditing` holds that knowledge:
+  `21.31` is a coordinate in `[Signals]` but two signals in `[Routes]`. A new section, or new syntax
+  naming a coordinate, point or signal, must be added there, or moving and renumbering will miss it.
+- An edit that may be impossible has a `RefusalTo…` method saying why, and throws if made anyway.
+- `UnifiedStationParser.Read()` is `Parse()` for a file that may be faulty: it never throws for what is
+  wrong with the file, and returns the diagnostics and the line of every object. It does so by putting
+  `StationReadingLog` in place of the logger, so **a warning logged by the parser is a diagnostic**, and
+  a `GridCoordinate` among its parameters is where it is shown. A check made after all lines are read
+  must call `ReadingLog?.GoTo(item)` first, or its warning gets no line number.
+- `TrackLine` is the one reading of a `[Tracks]` line, shared by the parser and the document.
+
 ### Route Auto-Derivation
 
 `FindRoutePath()` uses edge-based Dijkstra weighted by Euclidean distance. It never turns more than 45 degrees from one link to the next. A coordinate with four links and no point is a plain crossing, where it only goes straight through (Munkeröd's 5.8 and Öxnered's vertical tracks in columns 35 and 36), whether or not the crossing is declared in `[Points]`; with a point it is a single or double slip, and the points decide. `DeriveRoutePoints()` computes point positions based on which arm (straight vs diverging) appears in the path. Routes in `[Routes]` can be fully manual, fully auto-derived (no colon after signal pair), or mixed (explicit flank `x`-prefixed points + auto-derived on-route points). An auto-derived route (`TrainRouteCommand.IsDerived`) also finds its `IntermediateSignals` through `DeriveIntermediateSignals()`: every signal along the path facing the way the route runs, except buffer stops and information points. A manual route has none — name them with a composite route.

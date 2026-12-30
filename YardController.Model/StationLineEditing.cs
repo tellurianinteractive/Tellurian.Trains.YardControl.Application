@@ -1,0 +1,234 @@
+using System.Globalization;
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace Tellurian.Trains.YardController.Model;
+
+/// <summary>
+/// Changes to the text of one line. Each takes the line as written and leaves whatever it does not
+/// concern exactly as it was. The section decides what a line's numbers mean: <c>21.31</c> is a
+/// coordinate among the signals but two signals among the routes.
+/// </summary>
+internal static partial class StationLineEditing
+{
+    [GeneratedRegex(@"\[[^\]]*\]|(\d+\.\d+)")]
+    private static partial Regex CoordinateOutsideBracketsPattern();
+
+    [GeneratedRegex(@"(?<=\([<>]?)\d+(?=[A-Za-z]*[<>]?\))")]
+    private static partial Regex PointLabelPattern();
+
+    [GeneratedRegex(@"^\s*\d+")]
+    private static partial Regex HiddenPointNumberPattern();
+
+    [GeneratedRegex(@"(?<=[(|,]\s*)\d+(?=[+-])")]
+    private static partial Regex CrossingPointPattern();
+
+    [GeneratedRegex(@"(?<=[:,]\s*)\d+(?=[+-])")]
+    private static partial Regex CoupledPointPattern();
+
+    [GeneratedRegex(@"\d+")]
+    private static partial Regex NumberPattern();
+
+    [GeneratedRegex(@"(?<=^\s*\d+\.\d+:<?)[A-Za-z]?\d+")]
+    private static partial Regex SignalNamePattern();
+
+    [GeneratedRegex(@"\s&")]
+    private static partial Regex CouplingStartPattern();
+
+    public static bool HasCoordinates(string section) => section is
+        StationSection.Tracks or StationSection.Platforms or StationSection.Points or StationSection.Signals or
+        StationSection.Labels or StationSection.Gaps or StationSection.OccupancySections;
+
+    public static IEnumerable<GridCoordinate> Coordinates(string section, string line)
+    {
+        if (!HasCoordinates(section)) return [];
+        var (declaration, _) = SplitAtAddress(section, line);
+        return CoordinateOutsideBracketsPattern().Matches(declaration)
+            .Where(match => match.Groups[1].Success)
+            .Select(match => GridCoordinate.Parse(match.Value));
+    }
+
+    public static string MapCoordinates(string section, string line, Func<GridCoordinate, GridCoordinate> map)
+    {
+        if (!HasCoordinates(section)) return line;
+        var (declaration, address) = SplitAtAddress(section, line);
+        return CoordinateOutsideBracketsPattern().Replace(declaration, match =>
+        {
+            if (!match.Groups[1].Success) return match.Value;
+            var coordinate = GridCoordinate.Parse(match.Value);
+            var mapped = map(coordinate);
+            return mapped == coordinate ? match.Value : mapped.ToString();
+        }) + address;
+    }
+
+    /// <summary>
+    /// Moves one coordinate of a track line. Where the line runs along a row without spelling the
+    /// coordinate or its neighbours out, they are written in, so the rest of the row stays put.
+    /// </summary>
+    public static string MoveTrackCoordinate(string line, GridCoordinate from, GridCoordinate to)
+    {
+        var stops = TrackLine.Parse(line).Stops;
+        var text = new StringBuilder();
+        var position = 0;
+        TrackLine.Stop? previous = null;
+
+        foreach (var stop in stops)
+        {
+            var separator = line[position..stop.Start];
+            if (previous is not null)
+            {
+                var run = TrackLine.Run(previous.Coordinate, stop.Coordinate).ToList();
+                var moved = run.IndexOf(from);
+                var writtenIn = moved < 0 ? [] : Enumerable.Range(moved - 1, 3)
+                    .Where(i => i > 0 && i < run.Count - 1)
+                    .Select(i => run[i] == from ? to : run[i])
+                    .ToList();
+                if (writtenIn.Count > 0)
+                {
+                    var dash = Math.Max(separator.IndexOf('-', StringComparison.Ordinal), 0);
+                    separator = $"{separator[..dash]}-{string.Join('-', writtenIn)}{separator[dash..]}";
+                }
+            }
+            text.Append(separator);
+            text.Append(stop.Coordinate == from ? $"{to}{(stop.IsForced ? "!" : "")}" : line.Substring(stop.Start, stop.Length));
+            position = stop.Start + stop.Length;
+            previous = stop;
+        }
+        return text.Append(line[position..]).ToString();
+    }
+
+    /// <summary>
+    /// Maps the coordinates of a track line, dropping one that comes to coincide with the one
+    /// before it. Null when no track is left of the line.
+    /// </summary>
+    public static string? MapTrackCoordinates(string line, Func<GridCoordinate, GridCoordinate> map)
+    {
+        var stops = TrackLine.Parse(line).Stops;
+        var text = new StringBuilder();
+        var position = 0;
+        TrackLine.Stop? previous = null;
+
+        foreach (var stop in stops)
+        {
+            var separator = line[position..stop.Start];
+            position = stop.Start + stop.Length;
+            var mapped = map(stop.Coordinate);
+            var coincides = previous is not null
+                && previous.Coordinate != stop.Coordinate
+                && map(previous.Coordinate) == mapped;
+            previous = stop;
+            if (coincides && separator == "-" && !stop.IsForced) continue;
+
+            text.Append(separator);
+            text.Append(mapped == stop.Coordinate ? line.Substring(stop.Start, stop.Length) : $"{mapped}{(stop.IsForced ? "!" : "")}");
+        }
+        text.Append(line[position..]);
+
+        return stops.Select(stop => map(stop.Coordinate)).Distinct().Count() < 2 && stops.Count > 1 ? null : text.ToString();
+    }
+
+    /// <summary>The numbers of the points a line declares.</summary>
+    public static IEnumerable<int> DeclaredPoints(string section, string line)
+    {
+        var (declaration, _) = SplitAtAddress(section, line);
+        return (section switch
+        {
+            StationSection.Points when !IsCrossing(declaration) => PointLabelPattern().Matches(declaration),
+            StationSection.HiddenPoints => HiddenPointNumberPattern().Matches(declaration),
+            _ => Enumerable.Empty<Match>()
+        }).Select(match => ToNumber(match.Value));
+    }
+
+    public static string RenumberDeclaredPoint(string section, string line, int from, int to)
+    {
+        var (declaration, address) = SplitAtAddress(section, line);
+        return section switch
+        {
+            StationSection.Points when !IsCrossing(declaration) => Renumber(PointLabelPattern(), declaration, from, to) + address,
+            StationSection.HiddenPoints => Renumber(HiddenPointNumberPattern(), declaration, from, to) + address,
+            _ => line
+        };
+    }
+
+    /// <summary>
+    /// Renumbers a point where a line refers to it: as coupled to another, as governing or
+    /// guarding a crossing, in a shunting area, or in a route.
+    /// </summary>
+    public static string RenumberPointReference(string section, string line, int from, int to)
+    {
+        var (declaration, address) = SplitAtAddress(section, line);
+        switch (section)
+        {
+            case StationSection.Points when IsCrossing(declaration):
+                return Renumber(CrossingPointPattern(), declaration, from, to) + address;
+
+            case StationSection.Points or StationSection.HiddenPoints:
+                var (addresses, coupled) = SplitAtCoupling(address);
+                return declaration + addresses + Renumber(CoupledPointPattern(), coupled, from, to);
+
+            case StationSection.ShuntingAreas:
+                var parts = line.Split(':', 3);
+                return parts.Length < 3 ? line : $"{parts[0]}:{parts[1]}:{Renumber(NumberPattern(), parts[2], from, to)}";
+
+            case StationSection.Routes:
+                var (signals, payload) = SplitRoute(declaration);
+                return IsComposite(payload) ? line : signals + Renumber(NumberPattern(), payload, from, to) + address;
+
+            default:
+                return line;
+        }
+    }
+
+    public static string? DeclaredSignal(string section, string line) =>
+        section == StationSection.Signals && SignalNamePattern().Match(line) is { Success: true } match ? match.Value : null;
+
+    public static string RenameDeclaredSignal(string section, string line, string from, string to) =>
+        section == StationSection.Signals ? Rename(SignalNamePattern(), line, from, to) : line;
+
+    public static string RenameSignalReference(string section, string line, string from, string to)
+    {
+        if (section != StationSection.Routes) return line;
+        var (declaration, address) = SplitAtAddress(section, line);
+        var (signals, payload) = SplitRoute(declaration);
+        return Rename(NumberPattern(), signals, from, to)
+            + (IsComposite(payload) ? Rename(NumberPattern(), payload, from, to) : payload)
+            + address;
+    }
+
+    /// <summary>
+    /// Divides a line where its address begins, the <c>@</c> going with the address. In a section
+    /// without addresses an <c>@</c> is a character like any other.
+    /// </summary>
+    public static (string Declaration, string Address) SplitAtAddress(string section, string line)
+    {
+        var at = section is StationSection.Labels or StationSection.ShuntingAreas ? -1 : line.IndexOf('@', StringComparison.Ordinal);
+        return at < 0 ? (line, "") : (line[..at], line[at..]);
+    }
+
+    /// <summary>Divides an address where the coupled points begin, their leading whitespace going with them.</summary>
+    public static (string Addresses, string Coupled) SplitAtCoupling(string address)
+    {
+        if (CouplingStartPattern().Match(address) is not { Success: true } match) return (address, "");
+        var end = address[..match.Index].TrimEnd().Length;
+        return (address[..end], address[end..]);
+    }
+
+    private static (string Signals, string Payload) SplitRoute(string declaration)
+    {
+        var colon = declaration.IndexOf(':', StringComparison.Ordinal);
+        return colon < 0 ? (declaration, "") : (declaration[..colon], declaration[colon..]);
+    }
+
+    private static bool IsCrossing(string declaration) => declaration.Contains('|', StringComparison.Ordinal);
+
+    private static bool IsComposite(string payload) => payload.Contains('.', StringComparison.Ordinal);
+
+    private static string Renumber(Regex pattern, string text, int from, int to) =>
+        pattern.Replace(text, match => ToNumber(match.Value) == from ? to.ToString(CultureInfo.InvariantCulture) : match.Value);
+
+    private static string Rename(Regex pattern, string text, string from, string to) =>
+        pattern.Replace(text, match => match.Value == from ? to : match.Value);
+
+    private static int ToNumber(string digits) =>
+        int.TryParse(digits, NumberStyles.AllowLeadingWhite, CultureInfo.InvariantCulture, out var number) ? number : 0;
+}
