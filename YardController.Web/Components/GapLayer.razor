@@ -1,0 +1,75 @@
+@using Tellurian.Trains.YardController.Model
+
+<g id="gaps">
+    @foreach (var gap in Geometry.Topology.Gaps)
+    {
+        @if (gap.LinkEnd.HasValue)
+        {
+            // Explicit link gap - render at midpoint of specified link
+            var (x1, y1) = Geometry.ToPixel(gap.Coordinate);
+            var (x2, y2) = Geometry.ToPixel(gap.LinkEnd.Value);
+            var midX = (x1 + x2) / 2.0;
+            var midY = (y1 + y2) / 2.0;
+
+            var dx = x2 - x1;
+            var dy = y2 - y1;
+            var len = Math.Sqrt(dx * dx + dy * dy);
+            if (len > 0)
+            {
+                var perpX = -dy / len;
+                var perpY = dx / len;
+                var g1X = midX + perpX * GapSize;
+                var g1Y = midY + perpY * GapSize;
+                var g2X = midX - perpX * GapSize;
+                var g2Y = midY - perpY * GapSize;
+
+                <line x1="@YardGeometry.F(g1X)" y1="@YardGeometry.F(g1Y)" x2="@YardGeometry.F(g2X)" y2="@YardGeometry.F(g2Y)"
+                      stroke="@EbicosColours.Background" stroke-width="@GapWidth" stroke-linecap="butt" />
+            }
+        }
+        else
+        {
+            // Node gap - find the link containing this coordinate
+            var containingLink = Geometry.Topology.Graph.FindLinkContaining(gap.Coordinate);
+            var (x, y) = Geometry.ToPixel(gap.Coordinate);
+
+            if (containingLink != null)
+            {
+                // Render gap as perpendicular line on the containing link
+                var (x1, y1) = Geometry.ToPixel(containingLink.FromNode.Coordinate);
+                var (x2, y2) = Geometry.ToPixel(containingLink.ToNode.Coordinate);
+
+                var dx = x2 - x1;
+                var dy = y2 - y1;
+                var len = Math.Sqrt(dx * dx + dy * dy);
+                if (len > 0)
+                {
+                    var perpX = -dy / len;
+                    var perpY = dx / len;
+                    var g1X = x + perpX * GapSize;
+                    var g1Y = y + perpY * GapSize;
+                    var g2X = x - perpX * GapSize;
+                    var g2Y = y - perpY * GapSize;
+
+                    <line x1="@YardGeometry.F(g1X)" y1="@YardGeometry.F(g1Y)" x2="@YardGeometry.F(g2X)" y2="@YardGeometry.F(g2Y)"
+                          stroke="@EbicosColours.Background" stroke-width="@GapWidth" stroke-linecap="butt" />
+                }
+            }
+            else
+            {
+                // No containing link found - draw vertical line as default gap indicator
+                <line x1="@x" y1="@YardGeometry.F(y - GapSize)" x2="@x" y2="@YardGeometry.F(y + GapSize)"
+                      stroke="@EbicosColours.Background" stroke-width="@GapWidth" stroke-linecap="butt" />
+            }
+        }
+    }
+</g>
+
+@code {
+    private const int GapWidth = 4; // How wide the break in the track line is
+
+    private double GapSize => Geometry.TrackThickness / 2.0 + 1; // Half length of the break across the track
+
+    [Parameter, EditorRequired]
+    public YardGeometry Geometry { get; set; }
+}

@@ -264,6 +264,7 @@ public class NumericKeypadControllerInputTests
 
         // Only A's point went out: B is queued, and C is queued behind B because point 2 is B's.
         Assert.AreEqual(1, yardController.Commands.Count);
+        Assert.AreEqual(2, ServiceProvider.GetRequiredService<TrainRouteLockingsManager>().GetForStation("").QueuedRouteCount);
         await Sut.StopAsync(default);
     }
 
@@ -300,6 +301,7 @@ public class NumericKeypadControllerInputTests
         // A is gone, B has taken its points, and C still waits for point 2.
         CollectionAssert.AreEquivalent(new[] { 22 }, lockings.CurrentRoutes.Select(r => r.FromSignal).ToArray());
         Assert.IsFalse(yardController.Commands.Any(c => c.Number == 2 && c.Position == PointPosition.Diverging));
+        Assert.AreEqual(1, lockings.QueuedRouteCount);
         await Sut.StopAsync(default);
     }
 

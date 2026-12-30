@@ -1,0 +1,54 @@
+@inject TimeProvider Time
+
+@* Something in the diagram that can be pointed at. A long press does what a right-click does, since
+   a tablet has no other button; a browser that itself takes a long press for one is left to it. *@
+<g class="design-hit" @onclick="Click" @onclick:stopPropagation="true"
+   @oncontextmenu="args => OnMenu.InvokeAsync(args)" @oncontextmenu:preventDefault="true" @oncontextmenu:stopPropagation="true"
+   @onpointerdown="Press" @onpointerup="Lift" @onpointercancel="Forget" @onpointerleave="Forget">
+    @ChildContent
+</g>
+
+@code {
+    private static readonly TimeSpan LongPress = TimeSpan.FromMilliseconds(600);
+
+    private long? _pressed;
+    private bool _wasLongPress;
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    [Parameter]
+    public EventCallback<MouseEventArgs> OnClick { get; set; }
+
+    [Parameter]
+    public EventCallback<MouseEventArgs> OnMenu { get; set; }
+
+    private Task Click(MouseEventArgs args)
+    {
+        if (!_wasLongPress) return OnClick.InvokeAsync(args);
+        _wasLongPress = false;
+        return Task.CompletedTask;
+    }
+
+    private void Press(PointerEventArgs args)
+    {
+        _wasLongPress = false;
+        _pressed = args.PointerType == "touch" ? Time.GetTimestamp() : null;
+    }
+
+    /// <summary>
+    /// The menu waits for the finger to be lifted: opened under it, the lift would count as a
+    /// click beside the menu and close it. The click that follows the lift is passed over.
+    /// </summary>
+    private async Task Lift(PointerEventArgs args)
+    {
+        if (_pressed is not { } pressed) return;
+        Forget();
+        if (Time.GetElapsedTime(pressed) < LongPress) return;
+        _wasLongPress = true;
+        await OnMenu.InvokeAsync(args);
+    }
+
+    /// <summary>The finger has moved away or is scrolling.</summary>
+    private void Forget() => _pressed = null;
+}

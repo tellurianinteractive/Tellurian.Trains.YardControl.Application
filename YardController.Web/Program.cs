@@ -79,6 +79,10 @@ if (wantsPanel)
     builder.Services.AddHostedService<PanelControllerInputs>();
 }
 
+// Design mode: station files edited from the page, one draft per circuit.
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddStationDesign();
+
 // Keyboard capture (scoped per circuit - IJSRuntime is circuit-scoped)
 builder.Services.AddScoped<KeyboardCaptureService>();
 

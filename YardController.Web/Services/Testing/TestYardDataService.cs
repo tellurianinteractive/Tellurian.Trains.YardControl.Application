@@ -46,6 +46,9 @@ public sealed class TestYardDataService : IYardDataService, IDisposable
         new StationData(_topology, _points, _turntableTracks, TrainRoutes, _signals, _shuntingAreas,
             _occupancySections, Buttons, LockReleaseDelaySeconds, LabelTranslator, LastValidationResult);
 
+    public string? GetStationFilePath(string stationName) => null;
+    public Task ReloadStationAsync(string stationName) => ReloadAllAsync();
+
     public Task ReloadAllAsync()
     {
         NotifyDataChanged();

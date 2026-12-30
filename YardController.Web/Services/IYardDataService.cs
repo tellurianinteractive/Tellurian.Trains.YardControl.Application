@@ -53,4 +53,10 @@ public interface IYardDataService
     /// Returns cached data for a specific station, or null if not loaded.
     /// </summary>
     StationData? GetStationData(string stationName);
+
+    /// <summary>Where the file of a station is, or null for an unknown station.</summary>
+    string? GetStationFilePath(string stationName);
+
+    /// <summary>Loads one station again from its file.</summary>
+    Task ReloadStationAsync(string stationName);
 }

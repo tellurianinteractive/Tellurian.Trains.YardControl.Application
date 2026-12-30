@@ -16,5 +16,9 @@ public enum StationEditRefusal
     /// <summary>Another point or signal already has the number.</summary>
     NumberTaken,
     /// <summary>The number is not one that can be used.</summary>
-    InvalidNumber
+    InvalidNumber,
+    /// <summary>The text is not in the notation of the station file.</summary>
+    NotUnderstood,
+    /// <summary>What is asked for only means something with an address.</summary>
+    AddressNeeded
 }

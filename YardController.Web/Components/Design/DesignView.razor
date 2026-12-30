@@ -1,0 +1,139 @@
+@using Tellurian.Trains.YardController.Model
+@using Tellurian.Trains.YardController.Model.Control
+@using YardController.Web.Services
+
+@* The yard at rest, with everything in it that can be selected. The visible layers are the operating
+   view's own; what is pointed at lies over them, transparent, from the largest to the smallest. *@
+<svg viewBox="0 0 @Geometry.Width @Geometry.Height" class="design-view" xmlns="http://www.w3.org/2000/svg">
+    <rect fill="@EbicosColours.Background" width="100%" height="100%" />
+    <YardGrid Geometry="@Geometry" />
+    <PlatformLayer Geometry="@Geometry" />
+    <g id="tracks" stroke-width="@TrackThickness" fill="none" stroke-linecap="round">
+        <TracksAtRest Geometry="@Geometry" />
+        @foreach (var link in SelectedLinks)
+        {
+            var (x1, y1) = Geometry.ToPixel(link.FromNode.Coordinate);
+            var (x2, y2) = Geometry.ToPixel(link.ToNode.Coordinate);
+            <line x1="@x1" y1="@y1" x2="@x2" y2="@y2" stroke="@EbicosColours.White" />
+        }
+    </g>
+    <GapLayer Geometry="@Geometry" />
+
+    <CoordinateGrid Pointer="@Pointer" Rows="@(Topology.MaxRow + 1)" Columns="@Topology.MaxColumn" CellSize="@CellSize" />
+
+    <g id="platform-hits" fill="none" stroke="transparent" stroke-width="@YardGeometry.F(Geometry.PlatformWidth + PlatformHitMargin * 2)">
+        @foreach (var platform in Topology.Platforms)
+        {
+            var item = new PlatformItem(Session.LineNumberOf(platform) ?? 0);
+            <DesignHit @key="item" OnClick="args => Pick([item], args, false)" OnMenu="args => Pick([item], args, true)">
+                <polyline points="@Geometry.PlatformPoints(platform)" />
+                @if (IsSelected(item))
+                {
+                    <polyline points="@Geometry.PlatformPoints(platform)" stroke="@EbicosColours.White" stroke-width="@YardGeometry.F(Geometry.PlatformWidth)" />
+                }
+            </DesignHit>
+        }
+    </g>
+
+    <g id="link-hits" fill="none" stroke="transparent" stroke-width="@(TrackThickness + 6)" stroke-linecap="butt">
+        @foreach (var link in Topology.Graph.Links)
+        {
+            var (x1, y1) = Geometry.ToPixel(link.FromNode.Coordinate);
+            var (x2, y2) = Geometry.ToPixel(link.ToNode.Coordinate);
+            <DesignHit OnClick="args => Pick(Session.StretchesOver(link), args, false)" OnMenu="args => Pick(Session.StretchesOver(link), args, true)">
+                <line x1="@x1" y1="@y1" x2="@x2" y2="@y2" />
+            </DesignHit>
+        }
+    </g>
+
+    <g pointer-events="none">
+        <LabelLayer Geometry="@Geometry" />
+    </g>
+    <g id="label-hits">
+        @foreach (var label in Topology.Labels)
+        {
+            var item = new LabelItem(Session.LineNumberOf(label) ?? 0);
+            var (x1, y1) = Geometry.ToPixel(label.Start);
+            var (x2, y2) = Geometry.ToPixel(label.End);
+            var width = Math.Max(YardGeometry.EstimatedTextWidth(label.Text, LabelLayer.FontSizeOf(label.Text)) + 6, LabelHitSize);
+            <DesignHit @key="item" OnClick="args => Pick([item], args, false)" OnMenu="args => Pick([item], args, true)">
+                @Frame((x1 + x2) / 2.0, (y1 + y2) / 2.0, width, LabelHitSize, IsSelected(item))
+            </DesignHit>
+        }
+    </g>
+
+    <g id="points">
+        @foreach (var point in Topology.Points)
+        {
+            var item = new PointItem(point.Label);
+            var (x, y) = Geometry.PointLabelCentre(point, Topology.Graph.DeduceStraightArm(point), Topology.Graph.DeduceDivergingEnd(point));
+            <DesignHit OnClick="args => Pick(With(item, point.SwitchPoint), args, false)" OnMenu="args => Pick(With(item, point.SwitchPoint), args, true)">
+                @((MarkupString)$"""
+                    <text x="{YardGeometry.F(x)}" y="{YardGeometry.F(y)}" text-anchor="middle" dominant-baseline="central" fill="{EbicosColours.Magenta}" font-size="{YardGeometry.PointLabelFontSize}" font-family="sans-serif" font-weight="bold">{System.Web.HttpUtility.HtmlEncode(point.Label)}</text>
+                    """)
+                @Frame(x, y, PointHitWidth, PointHitHeight, IsSelected(item))
+            </DesignHit>
+        }
+    </g>
+
+    <g id="signals">
+        @foreach (var signal in Topology.Signals)
+        {
+            var item = new SignalItem(signal.Name);
+            <DesignHit OnClick="args => Pick(With(item, signal.Coordinate), args, false)" OnMenu="args => Pick(With(item, signal.Coordinate), args, true)">
+                <g opacity="@(signal.IsHidden ? "0.45" : "1")" class="@(IsSelected(item) ? "selected" : "")">
+                    <SignalView Data="@Signal.FromDefinition(signal)" CellSize="@CellSize" TrackThickness="@TrackThickness"
+                                TrackAngle="@Geometry.TrackAngleAt(signal)" MaxColumn="@Topology.MaxColumn" MaxRow="@Topology.MaxRow" />
+                </g>
+            </DesignHit>
+        }
+    </g>
+
+    @if (Marked is { } marked)
+    {
+        var (x, y) = Geometry.ToPixel(marked);
+        <circle cx="@x" cy="@y" r="@(CellSize * 0.6)" fill="none" stroke="@EbicosColours.Orange" stroke-width="3" pointer-events="none" />
+    }
+</svg>
+
+@code {
+    private const int CellSize = 40;
+    private const int TrackThickness = 6;
+    private const int PointHitWidth = 32;
+    private const int PointHitHeight = 22;
+    private const int LabelHitSize = 22;
+    private const int PlatformHitMargin = 5;
+
+    [Parameter, EditorRequired]
+    public StationDesignSession Session { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public CoordinatePointer Pointer { get; set; } = null!;
+
+    /// <summary>A coordinate to draw attention to.</summary>
+    [Parameter]
+    public GridCoordinate? Marked { get; set; }
+
+    [Parameter]
+    public EventCallback<DesignPick> OnPick { get; set; }
+
+    private YardTopology Topology => Session.Station?.Topology ?? YardTopology.Empty;
+
+    private YardGeometry Geometry => new(Topology, CellSize, TrackThickness);
+
+    private IReadOnlyList<TrackLink> SelectedLinks =>
+        Session.Selected is StretchItem stretch && Session.StretchTracks.TryGetValue(stretch.Number, out var track) ? track.Links : [];
+
+    private bool IsSelected(DesignItem item) => Session.Selected == item;
+
+    /// <summary>The item pointed at, and whatever else stands at the same coordinate.</summary>
+    private IReadOnlyList<DesignItem> With(DesignItem item, GridCoordinate coordinate) =>
+        [item, .. Session.ItemsAt(coordinate).Where(other => other != item)];
+
+    private Task Pick(IReadOnlyList<DesignItem> items, MouseEventArgs args, bool wantsMenu) =>
+        OnPick.InvokeAsync(new DesignPick(items, args.ClientX, args.ClientY, wantsMenu));
+
+    private static RenderFragment Frame(double x, double y, double width, double height, bool isSelected) =>
+        @<rect x="@YardGeometry.F(x - width / 2)" y="@YardGeometry.F(y - height / 2)" width="@YardGeometry.F(width)" height="@YardGeometry.F(height)"
+               fill="transparent" stroke="@(isSelected ? EbicosColours.White : "none")" stroke-width="1.5" rx="3" />;
+}

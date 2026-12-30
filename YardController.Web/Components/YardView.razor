@@ -43,36 +43,7 @@
     <!-- Grid (for debugging/alignment) -->
     @if (ShowGrid)
     {
-        <g id="grid" stroke="@EbicosColours.GridLine" stroke-width="0.5">
-            @for (int col = 0; col <= Topology.MaxColumn; col++)
-            {
-                var x = col * CellSize;
-                <line x1="@x" y1="0" x2="@x" y2="@ViewBoxHeight" />
-            }
-            @for (int row = 0; row <= Topology.MaxRow + 1; row++)
-            {
-                var y = row * CellSize;
-                <line x1="0" y1="@y" x2="@ViewBoxWidth" y2="@y" />
-            }
-        </g>
-        <g id="grid-labels">
-            @for (int col = 0; col <= Topology.MaxColumn; col++)
-            {
-                @((MarkupString)$"""
-                    <text x="{col * CellSize}" y="{GridLabelFontSize}"
-                          font-size="{GridLabelFontSize}" font-family="sans-serif"
-                          fill="{EbicosColours.GridLabel}" text-anchor="middle" dominant-baseline="central">{col}</text>
-                    """)
-            }
-            @for (int row = 0; row <= Topology.MaxRow; row++)
-            {
-                @((MarkupString)$"""
-                    <text x="{GridLabelFontSize}" y="{row * CellSize}"
-                          font-size="{GridLabelFontSize}" font-family="sans-serif"
-                          fill="{EbicosColours.GridLabel}" text-anchor="end" dominant-baseline="central">{row}</text>
-                    """)
-            }
-        </g>
+        <YardGrid Geometry="@Geometry" />
     }
 
     <!-- Platforms. A platform is where passengers stand, not track a train runs over, so it is
@@ -80,12 +51,7 @@
          a shade darker than free track, and standing clear of it by a gap. It carries no state
          and never changes colour, so it lies under every other layer and nothing on the diagram
          ends up hidden behind it. -->
-    <g id="platforms" stroke-width="@F(PlatformWidth)" fill="none" stroke-linecap="butt" stroke-linejoin="miter">
-        @foreach (var platform in Topology.Platforms)
-        {
-            <polyline points="@PlatformPoints(platform)" stroke="@EbicosColours.Platform" />
-        }
-    </g>
+    <PlatformLayer Geometry="@Geometry" />
 
     <!-- Track links, coloured by TRVINFRA-00305 6.2.1: free track grey, part of a released
          shunting area blue, route being released magenta, shunting route yellow, train route
@@ -96,28 +62,7 @@
          detection stretch is priority 2, above every route colour — where a train stands, the
          diagram says so before it says what the track was set for. -->
     <g id="tracks" stroke-width="@TrackThickness" fill="none" stroke-linecap="round">
-        @foreach (var link in Topology.Graph.Links.Where(l => !l.IsUncontrolled && !_activeRouteLinks.Contains(l) && !_activeShuntingRouteLinks.Contains(l) && !_activeCancellingRouteLinks.Contains(l) && !_shuntingAreaLinks.Contains(l)))
-        {
-            var (x1, y1) = ToPixel(link.FromNode.Coordinate);
-            var (x2, y2) = ToPixel(link.ToNode.Coordinate);
-            <line x1="@x1" y1="@y1" x2="@x2" y2="@y2" stroke="@EbicosColours.Grey" />
-        }
-        @* Track outside the controlled area: the same width as any track, drawn as an outline a
-           quarter of the width thick. Every outer line first, then the hollow over them, so
-           where two links meet the hollow is not cut by the neighbour's outline. *@
-        @foreach (var link in Topology.Graph.Links.Where(l => l.IsUncontrolled))
-        {
-            var (x1, y1) = ToPixel(link.FromNode.Coordinate);
-            var (x2, y2) = ToPixel(link.ToNode.Coordinate);
-            <line x1="@x1" y1="@y1" x2="@x2" y2="@y2" stroke="@EbicosColours.Grey" />
-        }
-        @foreach (var link in Topology.Graph.Links.Where(l => l.IsUncontrolled))
-        {
-            var (x1, y1) = ToPixel(link.FromNode.Coordinate);
-            var (x2, y2) = ToPixel(link.ToNode.Coordinate);
-            <line x1="@x1" y1="@y1" x2="@x2" y2="@y2" stroke="@EbicosColours.Background"
-                  stroke-width="@F(TrackThickness * 0.5)" stroke-linecap="butt" />
-        }
+        <TracksAtRest Geometry="@Geometry" IsColoured="IsColoured" />
         @foreach (var link in _shuntingAreaLinks.Where(l => !_activeRouteLinks.Contains(l) && !_activeShuntingRouteLinks.Contains(l) && !_activeCancellingRouteLinks.Contains(l)))
         {
             var (x1, y1) = ToPixel(link.FromNode.Coordinate);
@@ -190,70 +135,7 @@
     <!-- Gaps (occupancy dividers). EBICOS draws a track section boundary as a break in the
          line rather than a coloured mark, so these are painted in the background colour over
          the track. Orange is reserved by 6.2.1 for hump routes. -->
-    <g id="gaps">
-        @foreach (var gap in Topology.Gaps)
-        {
-            @if (gap.LinkEnd.HasValue)
-            {
-                // Explicit link gap - render at midpoint of specified link
-                var (x1, y1) = ToPixel(gap.Coordinate);
-                var (x2, y2) = ToPixel(gap.LinkEnd.Value);
-                var midX = (x1 + x2) / 2.0;
-                var midY = (y1 + y2) / 2.0;
-
-                var dx = x2 - x1;
-                var dy = y2 - y1;
-                var len = Math.Sqrt(dx * dx + dy * dy);
-                if (len > 0)
-                {
-                    var perpX = -dy / len;
-                    var perpY = dx / len;
-                    var g1X = midX + perpX * GapSize;
-                    var g1Y = midY + perpY * GapSize;
-                    var g2X = midX - perpX * GapSize;
-                    var g2Y = midY - perpY * GapSize;
-
-                    <line x1="@F(g1X)" y1="@F(g1Y)" x2="@F(g2X)" y2="@F(g2Y)"
-                          stroke="@EbicosColours.Background" stroke-width="@GapWidth" stroke-linecap="butt" />
-                }
-            }
-            else
-            {
-                // Node gap - find the link containing this coordinate
-                var containingLink = FindLinkContaining(gap.Coordinate);
-                var (x, y) = ToPixel(gap.Coordinate);
-
-                if (containingLink != null)
-                {
-                    // Render gap as perpendicular line on the containing link
-                    var (x1, y1) = ToPixel(containingLink.FromNode.Coordinate);
-                    var (x2, y2) = ToPixel(containingLink.ToNode.Coordinate);
-
-                    var dx = x2 - x1;
-                    var dy = y2 - y1;
-                    var len = Math.Sqrt(dx * dx + dy * dy);
-                    if (len > 0)
-                    {
-                        var perpX = -dy / len;
-                        var perpY = dx / len;
-                        var g1X = x + perpX * GapSize;
-                        var g1Y = y + perpY * GapSize;
-                        var g2X = x - perpX * GapSize;
-                        var g2Y = y - perpY * GapSize;
-
-                        <line x1="@F(g1X)" y1="@F(g1Y)" x2="@F(g2X)" y2="@F(g2Y)"
-                              stroke="@EbicosColours.Background" stroke-width="@GapWidth" stroke-linecap="butt" />
-                    }
-                }
-                else
-                {
-                    // No containing link found - draw vertical line as default gap indicator
-                    <line x1="@x" y1="@F(y - GapSize)" x2="@x" y2="@F(y + GapSize)"
-                          stroke="@EbicosColours.Background" stroke-width="@GapWidth" stroke-linecap="butt" />
-                }
-            }
-        }
-    </g>
+    <GapLayer Geometry="@Geometry" />
 
     <!-- Points (labels and position indicators) -->
     <g id="points">
@@ -271,7 +153,7 @@
                 {
                     // The hit area goes with the number: with nothing to aim at, a tap on bare
                     // track must not throw a point.
-                    var (labelX, labelY) = PointLabelCentre(point, straightEnd, divergingEnd);
+                    var (labelX, labelY) = Geometry.PointLabelCentre(point, straightEnd, divergingEnd);
                     @((MarkupString)$"""
                         <text
                             x="{F(labelX)}"
@@ -351,7 +233,7 @@
             <SignalView Data="@GetSignal(signalDef)" CellSize="@CellSize"
                         TrackThickness="@TrackThickness"
                         Aspect="@GetSignalAspect(signalDef)"
-                        TrackAngle="@TrackAngleAt(signalDef)"
+                        TrackAngle="@Geometry.TrackAngleAt(signalDef)"
                         IsSelected="@(_selectedFromSignal == signalDef.Name)"
                         IsCandidate="@IsEntryCandidate(signalDef.Name)"
                         IsInverted="@IsInverted"
@@ -392,47 +274,7 @@
     </g>
 
     <!-- Labels -->
-    <g id="labels" font-size="@FontSize" font-family="sans-serif">
-        @foreach (var label in Topology.Labels)
-        {
-            var (x1, y1) = ToPixel(label.Start);
-            var (x2, y2) = ToPixel(label.End);
-            var x = (x1 + x2) / 2.0;
-            var y = (y1 + y2) / 2.0;
-            var displayText = TranslateLabel(label.Text);
-
-            // A short label is a track number rather than a name, and reads as a heading over the
-            // track it belongs to, so it is drawn at twice the size.
-            var fontSize = displayText.Length <= ShortLabelMaxLength ? FontSize * 2 : FontSize;
-
-            // The label lies over the track, so the ground behind it is painted out to keep the
-            // words readable. Only the text needs clearing, not the whole stretch its coordinates
-            // span, so the patch is the width of the glyphs plus a little air on either side.
-            // The one thing behind the text is the track line, so the patch is only as tall as
-            // that line: a patch the height of the glyphs would reach past the gap beside the
-            // track and cut a notch out of any platform running there.
-            var patchWidth = EstimatedTextWidth(displayText, fontSize) + LabelBackgroundPadding * 2;
-            var patchHeight = TrackThickness + 2.0;
-
-            @((MarkupString)$"""
-                <rect
-                    x="{F(x - patchWidth / 2)}"
-                    y="{F(y - patchHeight / 2)}"
-                    width="{F(patchWidth)}"
-                    height="{F(patchHeight)}"
-                    fill="{EbicosColours.Background}" />
-                <text
-                    x="{F(x)}"
-                    y="{F(y)}"
-                    font-size="{F(fontSize)}"
-                    text-anchor="middle"
-                    dominant-baseline="central"
-                    fill="{EbicosColours.White}">
-                    {System.Web.HttpUtility.HtmlEncode(displayText)}
-                </text>
-                """)
-        }
-    </g>
+    <LabelLayer Geometry="@Geometry" Translate="TranslateLabel" />
 
     <!-- Status message below grid -->
     <text
@@ -737,59 +579,6 @@
         SignalType.Fictitious or SignalType.FictitiousShunting => SignalInformationPointSize,
         _ => SignalElementLength
     };
-
-    /// <summary>
-    /// The angle in degrees of the track leading up to a coordinate, measured in the rendered
-    /// frame from the coordinate toward its one neighbour, so that a buffer stop on a gradient
-    /// turns with the track it closes. Only a track end has a single neighbour to turn to.
-    /// </summary>
-    private double TrackAngleAt(SignalDefinition definition)
-    {
-        if (!definition.Type.IsBufferStop) return SignalSlopeAt(definition);
-        var link = Topology.Graph.GetLinksAt(definition.Coordinate).FirstOrDefault();
-        if (link is null) return 0;
-
-        var neighbour = link.FromNode.Coordinate == definition.Coordinate
-            ? link.ToNode.Coordinate
-            : link.FromNode.Coordinate;
-        var (nodeX, nodeY) = ToPixel(definition.Coordinate);
-        var (neighbourX, neighbourY) = ToPixel(neighbour);
-        return Math.Atan2(neighbourY - nodeY, neighbourX - nodeX) * 180.0 / Math.PI;
-    }
-
-    /// <summary>
-    /// The slope in degrees (-90 to 90, measured in the rendered frame) of the track a signal
-    /// stands on, so a signal on a diagonal turns with it. Nothing is declared for it: the track
-    /// on the approach side — lower column for a signal driving right, higher for one driving
-    /// left — says which way the rails run, and only where nothing approaches (a signal at the
-    /// layout edge) is the track leaving it asked. Level track on that side wins, so a signal
-    /// standing where a level run meets a diagonal stays level.
-    /// </summary>
-    private double SignalSlopeAt(SignalDefinition definition)
-    {
-        var coordinate = definition.Coordinate;
-        var neighbours = Topology.Graph.GetLinksAt(coordinate)
-            .Select(link => link.FromNode.Coordinate == coordinate ? link.ToNode.Coordinate : link.FromNode.Coordinate)
-            .ToList();
-        var approach = neighbours
-            .Where(n => definition.DrivesRight ? n.Column < coordinate.Column : n.Column > coordinate.Column)
-            .ToList();
-        var candidates = approach.Count > 0 ? approach : neighbours;
-
-        var (x, y) = ToPixel(coordinate);
-        var slopes = new List<double>();
-        foreach (var neighbour in candidates)
-        {
-            var (neighbourX, neighbourY) = ToPixel(neighbour);
-            var dx = neighbourX - x;
-            var dy = neighbourY - y;
-            if (Math.Abs(dx) < 0.5) continue;
-            if (dx < 0) { dx = -dx; dy = -dy; }
-            slopes.Add(Math.Atan2(dy, dx) * 180.0 / Math.PI);
-        }
-        if (slopes.Count == 0 || slopes.Any(s => Math.Abs(s) < 0.5)) return 0;
-        return slopes[0];
-    }
 
     /// <summary>A buffer stop can only end a movement, never start one and never show go.</summary>
     private bool IsBufferStop(string signalName) =>
@@ -1260,8 +1049,13 @@
         _pendingClearTimer?.Dispose();
     }
 
-    private int ViewBoxWidth => Topology.MaxColumn * CellSize;
-    private int ViewBoxHeight => (Topology.MaxRow + 1) * CellSize;
+    private YardGeometry Geometry => new(Topology, CellSize, TrackThickness, IsInverted);
+    private int ViewBoxWidth => Geometry.Width;
+    private int ViewBoxHeight => Geometry.Height;
+
+    /// <summary>Whether a link is drawn over the free track in the colour of what is going on there.</summary>
+    private bool IsColoured(TrackLink link) => _activeRouteLinks.Contains(link) || _activeShuntingRouteLinks.Contains(link)
+        || _activeCancellingRouteLinks.Contains(link) || _shuntingAreaLinks.Contains(link);
     // Three lines: the status message, the queued routes, and the areas a shunter asks for.
     private int StatusBarHeight => (TitleFontSize + 16) + (TitleFontSize + 8) * 2;
     private int TotalViewBoxHeight => ViewBoxHeight + StatusBarHeight;
@@ -1292,52 +1086,11 @@
         StatusSubject.Refused => EbicosColours.Red,
         _ => EbicosColours.Grey
     };
-    private int PointLabelFontSize => 12;
-    private int FontSize => 10;
-    private int GridLabelFontSize => 8;
-
-    // Air on either side of a label's text, between the glyphs and the edge of the patch that
-    // clears the track behind them.
-    private const double LabelBackgroundPadding = 3;
-
-    // A label this short is a track number, not a name, and is drawn at twice the font size.
-    private const int ShortLabelMaxLength = 3;
-
-    /// <summary>
-    /// The width a run of text takes at a given font size. The diagram is built server-side, so
-    /// nothing can measure the glyphs; these are the average advance widths of the sans-serif
-    /// faces a browser picks, which is close enough for a patch that only has to clear the text.
-    /// </summary>
-    private static double EstimatedTextWidth(string text, double fontSize)
-    {
-        var widths = 0.0;
-        foreach (var c in text)
-        {
-            widths += c switch
-            {
-                'i' or 'j' or 'l' or 'I' or 't' or 'f' or 'r' or ' ' or '.' or ',' or ':' or ';' or '\'' => 0.30,
-                'm' or 'w' or 'M' or 'W' => 0.85,
-                >= 'A' and <= 'Z' => 0.68,
-                _ => 0.55
-            };
-        }
-        return widths * fontSize;
-    }
-    // A platform is drawn 150% of the track width, and stands off the rails by a gap so the eye
-    // reads two objects rather than one thick line — mind the gap.
-    private double PlatformWidth => TrackThickness * 1.5;
-    private const double PlatformGap = 4;
-    private double PlatformDistance => TrackThickness / 2.0 + PlatformGap + PlatformWidth / 2.0;
-
-    private double GapSize => TrackThickness / 2.0 + 1; // Half length of the break across the track
+    private const int PointLabelFontSize = YardGeometry.PointLabelFontSize;
 
     // The mark on a stretch held occupied by hand. Wider than the track so it reads as something
     // sitting on the stretch rather than as a thickening of it.
     private double HoldMarkerRadius => TrackThickness * 0.9;
-    private int GapWidth => 4; // How wide the break in the track line is
-
-    // How tall a digit stands in proportion to its font size.
-    private const double DigitHeight = 0.72;
 
     // A finger needs more than the label glyphs to aim at, but not so much that the hit area
     // of one point reaches the number of another.
@@ -1354,7 +1107,10 @@
     private const double TrainNumberOffset = 11;
     private const int TrainNumberFontSize = 11;
 
-    private static string F(double value) => value.ToString("F2", CultureInfo.InvariantCulture);
+    private static string F(double value) => YardGeometry.F(value);
+    private static string? PointsAttribute((double X, double Y)[]? corners) => YardGeometry.PointsAttribute(corners);
+    private static GridCoordinate OtherEnd(TrackLink link, GridCoordinate coordinate) => YardGeometry.OtherEnd(link, coordinate);
+    private (int x, int y) ToPixel(GridCoordinate coord) => Geometry.ToPixel(coord);
 
     private string TranslateLabel(string text) =>
         LabelTranslator?.Translate(text, CultureInfo.CurrentUICulture.TwoLetterISOLanguageName) ?? text;
@@ -1367,15 +1123,6 @@
             ? char.ToLower(label[digits.Length]) : null;
         return (number, subPoint);
     }
-
-    /// <summary>
-    /// The centre line of a platform, ready for a <c>polyline</c>. The geometry is
-    /// <see cref="PlatformLine"/>'s; this only finds the track as it is drawn.
-    /// </summary>
-    private string? PlatformPoints(PlatformDefinition platform) =>
-        PointsAttribute(PlatformLine.Beside(
-            [.. platform.Coordinates.Select(ToPixel).Select(p => ((double)p.x, (double)p.y))],
-            platform.Side, IsInverted, PlatformDistance));
 
     /// <summary>
     /// The break across the arm a point is turned away from, ready for a <c>polygon</c>. The
@@ -1391,30 +1138,6 @@
     /// </summary>
     private string? CrossingCutOff(int cx, int cy, int armX, int armY, double alongX, double alongY) =>
         PointsAttribute(TrackCutOff.AtCrossing(cx, cy, armX, armY, alongX, alongY, TrackThickness));
-
-    private static string? PointsAttribute((double X, double Y)[]? corners) =>
-        corners is null ? null : string.Join(' ', corners.Select(corner => $"{F(corner.X)},{F(corner.Y)}"));
-
-    /// <summary>The end of the link that is not the coordinate given.</summary>
-    private static GridCoordinate OtherEnd(TrackLink link, GridCoordinate coordinate) =>
-        link.FromNode.Coordinate == coordinate ? link.ToNode.Coordinate : link.FromNode.Coordinate;
-
-    private (int x, int y) ToPixel(GridCoordinate coord)
-        => IsInverted
-            ? ((Topology.MaxColumn - coord.Column) * CellSize, (Topology.MaxRow - coord.Row + 1) * CellSize)
-            : (coord.Column * CellSize, coord.Row * CellSize);
-
-    /// <summary>
-    /// The centre of a point's number. The geometry is <see cref="PointLabelPlacement"/>'s; this
-    /// only finds the tracks around the point as they are drawn.
-    /// </summary>
-    private (double X, double Y) PointLabelCentre(PointDefinition point, GridCoordinate straightEnd, GridCoordinate divergingEnd) =>
-        PointLabelPlacement.Centre(
-            ToPixel(point.SwitchPoint), ToPixel(straightEnd), ToPixel(divergingEnd),
-            Topology.Graph.GetLinksAt(point.SwitchPoint)
-                .Select(link => ToPixel(OtherEnd(link, point.SwitchPoint)))
-                .Select(end => ((double)end.x, (double)end.y)),
-            EstimatedTextWidth(point.Label, PointLabelFontSize), PointLabelFontSize * DigitHeight, TrackThickness);
 
     private (double x, double y) ToPixelCentered(GridCoordinate coord, bool toRight)
     {
@@ -1700,54 +1423,6 @@
             union.UnionWith(links);
         _activeCancellingRouteLinks = union;
         RecomputeOccupiedLinks();
-    }
-
-    /// <summary>
-    /// Finds a link that would contain the specified coordinate (between its endpoints).
-    /// For example, coordinate 2.1 would be found on link 2.0-2.2.
-    /// </summary>
-    private TrackLink? FindLinkContaining(GridCoordinate coord)
-    {
-        foreach (var link in Topology.Graph.Links)
-        {
-            var from = link.FromNode.Coordinate;
-            var to = link.ToNode.Coordinate;
-
-            // Check if coord is on the line between from and to
-            // Same row, column between from and to
-            if (from.Row == to.Row && coord.Row == from.Row)
-            {
-                var minCol = Math.Min(from.Column, to.Column);
-                var maxCol = Math.Max(from.Column, to.Column);
-                if (coord.Column > minCol && coord.Column < maxCol)
-                    return link;
-            }
-            // Same column, row between from and to
-            else if (from.Column == to.Column && coord.Column == from.Column)
-            {
-                var minRow = Math.Min(from.Row, to.Row);
-                var maxRow = Math.Max(from.Row, to.Row);
-                if (coord.Row > minRow && coord.Row < maxRow)
-                    return link;
-            }
-            // Diagonal - check if point is on line segment
-            else
-            {
-                var dx = to.Column - from.Column;
-                var dy = to.Row - from.Row;
-                var px = coord.Column - from.Column;
-                var py = coord.Row - from.Row;
-
-                // Check if point is on line (cross product = 0) and between endpoints
-                if (dx * py == dy * px) // On the line
-                {
-                    var t = dx != 0 ? (double)px / dx : (double)py / dy;
-                    if (t > 0 && t < 1)
-                        return link;
-                }
-            }
-        }
-        return null;
     }
 
 }

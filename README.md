@@ -534,6 +534,17 @@ Comments start with a single quote (`'`). Section names are case-insensitive.
 
 **Fictitious signals (information points):** A signal of type `f` or `g` is a place a route can start or end at where no signal physically stands (*informationspunkt*). Unlike a hidden signal (`x`) it is drawn, as a diamond with a diamond-shaped hole centred on its coordinate, so it can be clicked to select a route start or end. It is coloured like other signals: green for the start of a train route, yellow for the start of a shunting route, red for the end of a route, magenta while releasing and grey at rest. An `f` takes part in train routes and shunting routes alike, as start or end. A `g` is for shunting routes only, so a route starting or ending at it is always a shunting route. Neither can be given go by hand, since there is no signal to give go.
 
+## Changing a station from the web page
+
+Instead of editing the text file, you can change much of a station in the web page. Set `"AllowDesign": true` in `appsettings.json` and restart. The dispatcher view then has a **Design** button.
+
+- Click a signal, point, track, label or platform to see its properties and change them: addresses, type, direction, number, coupled points and so on. Right-click, or long-press on a tablet, for more.
+- Nothing happens to the yard until you press **Apply**. It is refused while a route is set or queued, or a shunting area is released.
+- Only the lines you change are touched. Comments and everything else in the file stay as they are, and the ten latest versions are kept in a `Backup` folder beside the station files.
+- Problems in the station are listed at the bottom. Click one to see where it is.
+
+Drawing new tracks and objects is not possible yet; that is still done in the text file. Anyone on your network can use the design page, so switch `AllowDesign` off during a meeting.
+
 ## Translations
 
 The application UI is currently localised in English, Swedish, Danish, Norwegian, and German.

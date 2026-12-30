@@ -229,6 +229,25 @@ immutable and `StationDocumentHistory` gives undo and redo.
   must call `ReadingLog?.GoTo(item)` first, or its warning gets no line number.
 - `TrackLine` is the one reading of a `[Tracks]` line, shared by the parser and the document.
 
+### Design Mode
+
+`/{station}/design` (`Pages/Design.razor`) changes a station from the web page, where `AllowDesign` is
+`true` in the settings; otherwise the page is not found and `StationFileStore` refuses to write. The
+specification says which stages are built.
+
+- `StationDesignSession` (scoped) is the draft of one page. All edits go through its `Change()`, which
+  reads the edited file back and refuses a change that does not say what was asked for. It returns a
+  `StationEditRefusal`, or null when the change was made.
+- `DesignItem` is a closed set of keys naming what is selected (signal, point, stretch, label, platform),
+  never the object itself, since every edit reads the station anew.
+- `StationFileStore` (singleton) writes a file only when it is what the draft was made from, the station
+  has no route set or queued and no shunting area released, and the text would load. It keeps the ten
+  latest files in `Backup` beside the station files, then calls `ReloadStationAsync()`, since the file
+  watcher ignores a change soon after another.
+- The texts are in `DesignMessages*.resx`, apart from the operators' `Messages*.resx`.
+- `YardGeometry` and the components `YardGrid`, `PlatformLayer`, `TracksAtRest`, `GapLayer` and
+  `LabelLayer` draw the yard for both `YardView` and `DesignView`. A change there shows in both.
+
 ### Route Auto-Derivation
 
 `FindRoutePath()` uses edge-based Dijkstra weighted by Euclidean distance. It never turns more than 45 degrees from one link to the next. A coordinate with four links and no point is a plain crossing, where it only goes straight through (Munkeröd's 5.8 and Öxnered's vertical tracks in columns 35 and 36), whether or not the crossing is declared in `[Points]`; with a point it is a single or double slip, and the points decide. `DeriveRoutePoints()` computes point positions based on which arm (straight vs diverging) appears in the path. Routes in `[Routes]` can be fully manual, fully auto-derived (no colon after signal pair), or mixed (explicit flank `x`-prefixed points + auto-derived on-route points). An auto-derived route (`TrainRouteCommand.IsDerived`) also finds its `IntermediateSignals` through `DeriveIntermediateSignals()`: every signal along the path facing the way the route runs, except buffer stops and information points. A manual route has none — name them with a composite route.

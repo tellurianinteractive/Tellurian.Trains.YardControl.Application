@@ -1,0 +1,47 @@
+@using Tellurian.Trains.YardController.Model
+@using YardController.Web.Resources
+
+<label class="field">
+    <span>@Label</span>
+    <input value="@_text" placeholder="@Example" autocomplete="off" @onchange="Commit" aria-invalid="@(_refusal is null ? null : "true")" />
+</label>
+@if (_refusal is { } refusal)
+{
+    <p class="refusal" role="alert">@DesignMessages.Refusal(refusal)</p>
+}
+
+@code {
+    private string _text = "";
+    private string? _given;
+    private StationEditRefusal? _refusal;
+
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = "";
+
+    [Parameter]
+    public string Value { get; set; } = "";
+
+    [Parameter]
+    public string? Example { get; set; }
+
+    /// <summary>Makes the change, or says why not. What was typed is then left to be corrected.</summary>
+    [Parameter, EditorRequired]
+    public Func<string, StationEditRefusal?> OnCommit { get; set; } = _ => null;
+
+    [Parameter]
+    public EventCallback OnCommitted { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        if (Value == _given) return;
+        _given = _text = Value;
+        _refusal = null;
+    }
+
+    private async Task Commit(ChangeEventArgs args)
+    {
+        _text = args.Value?.ToString() ?? "";
+        _refusal = OnCommit(_text);
+        if (_refusal is null) await OnCommitted.InvokeAsync();
+    }
+}

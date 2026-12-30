@@ -1,0 +1,60 @@
+<g id="labels" font-size="@FontSize" font-family="sans-serif">
+    @foreach (var label in Geometry.Topology.Labels)
+    {
+        var (x1, y1) = Geometry.ToPixel(label.Start);
+        var (x2, y2) = Geometry.ToPixel(label.End);
+        var x = (x1 + x2) / 2.0;
+        var y = (y1 + y2) / 2.0;
+        var displayText = Translate(label.Text);
+
+        // A short label is a track number rather than a name, and reads as a heading over the
+        // track it belongs to, so it is drawn at twice the size.
+        var fontSize = FontSizeOf(displayText);
+
+        // The label lies over the track, so the ground behind it is painted out to keep the
+        // words readable. Only the text needs clearing, not the whole stretch its coordinates
+        // span, so the patch is the width of the glyphs plus a little air on either side.
+        // The one thing behind the text is the track line, so the patch is only as tall as
+        // that line: a patch the height of the glyphs would reach past the gap beside the
+        // track and cut a notch out of any platform running there.
+        var patchWidth = YardGeometry.EstimatedTextWidth(displayText, fontSize) + LabelBackgroundPadding * 2;
+        var patchHeight = Geometry.TrackThickness + 2.0;
+
+        @((MarkupString)$"""
+            <rect
+                x="{YardGeometry.F(x - patchWidth / 2)}"
+                y="{YardGeometry.F(y - patchHeight / 2)}"
+                width="{YardGeometry.F(patchWidth)}"
+                height="{YardGeometry.F(patchHeight)}"
+                fill="{EbicosColours.Background}" />
+            <text
+                x="{YardGeometry.F(x)}"
+                y="{YardGeometry.F(y)}"
+                font-size="{YardGeometry.F(fontSize)}"
+                text-anchor="middle"
+                dominant-baseline="central"
+                fill="{EbicosColours.White}">
+                {System.Web.HttpUtility.HtmlEncode(displayText)}
+            </text>
+            """)
+    }
+</g>
+
+@code {
+    private const int FontSize = 10;
+
+    // Air on either side of a label's text, between the glyphs and the edge of the patch that
+    // clears the track behind them.
+    private const double LabelBackgroundPadding = 3;
+
+    // A label this short is a track number, not a name, and is drawn at twice the font size.
+    private const int ShortLabelMaxLength = 3;
+
+    public static int FontSizeOf(string text) => text.Length <= ShortLabelMaxLength ? FontSize * 2 : FontSize;
+
+    [Parameter, EditorRequired]
+    public YardGeometry Geometry { get; set; }
+
+    [Parameter]
+    public Func<string, string> Translate { get; set; } = text => text;
+}

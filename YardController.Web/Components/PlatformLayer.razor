@@ -1,0 +1,11 @@
+<g id="platforms" stroke-width="@YardGeometry.F(Geometry.PlatformWidth)" fill="none" stroke-linecap="butt" stroke-linejoin="miter">
+    @foreach (var platform in Geometry.Topology.Platforms)
+    {
+        <polyline points="@Geometry.PlatformPoints(platform)" stroke="@EbicosColours.Platform" />
+    }
+</g>
+
+@code {
+    [Parameter, EditorRequired]
+    public YardGeometry Geometry { get; set; }
+}

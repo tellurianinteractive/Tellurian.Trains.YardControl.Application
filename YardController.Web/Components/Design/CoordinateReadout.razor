@@ -1,0 +1,14 @@
+@implements IDisposable
+
+<span class="coordinate">@Pointer.Coordinate</span>
+
+@code {
+    [Parameter, EditorRequired]
+    public CoordinatePointer Pointer { get; set; } = null!;
+
+    protected override void OnInitialized() => Pointer.Changed += OnChanged;
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Pointer.Changed -= OnChanged;
+}

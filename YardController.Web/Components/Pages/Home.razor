@@ -13,6 +13,7 @@
 @inject KeyboardCaptureService KeyboardCapture
 @inject NavigationManager Navigation
 @inject SimulationMode Simulation
+@inject IStationFileStore StationFiles
 @implements IAsyncDisposable
 
 <PageTitle>@(_labelTranslator.Translate(_topology.Name, System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName))</PageTitle>
@@ -100,6 +101,10 @@
         {
             <button class="footer-button" @onclick="QueryPointStatesAsync" disabled="@_isBusy">@Messages.QueryPointStates</button>
             <button class="footer-button" @onclick="ResetAllPointsAsync">@Messages.ResetAllPoints</button>
+            @if (StationFiles.IsDesignAllowed)
+            {
+                <button class="footer-button" @onclick="OpenDesign">@DesignMessages.Design</button>
+            }
         }
         <LanguageSelector />
     </footer>
@@ -369,6 +374,8 @@
         var view = _role == OperatorRole.Shunter ? DispatcherView : ShunterView;
         Navigation.NavigateTo($"/{Uri.EscapeDataString(_stationName)}/{view}");
     }
+
+    private void OpenDesign() => Navigation.NavigateTo($"/{Uri.EscapeDataString(_stationName)}/design");
 
     private string Translate(string text) =>
         _labelTranslator.Translate(text, System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName);

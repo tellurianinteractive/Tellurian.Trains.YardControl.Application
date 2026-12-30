@@ -118,6 +118,13 @@ public sealed partial class YardDataService : IYardDataService, IDisposable
     public StationData? GetStationData(string stationName) =>
         _stationCache.TryGetValue(stationName, out var data) ? data : null;
 
+    public string? GetStationFilePath(string stationName) => _stationFilePaths.GetValueOrDefault(stationName);
+
+    public async Task ReloadStationAsync(string stationName)
+    {
+        if (GetStationFilePath(stationName) is { } filePath) await ReloadStationAsync(stationName, filePath);
+    }
+
     public async Task ReloadAllAsync()
     {
         // Reload the active station (backward compatibility for background services)
@@ -229,22 +236,14 @@ public sealed partial class YardDataService : IYardDataService, IDisposable
                 points = data.Points;
                 turntableTracks = data.TurntableTracks;
                 var pointsDict = points.ToDictionary(p => p.Number);
-                trainRoutes = data.TrainRoutes
-                    .UpdateCommandsWithPointAddresses(pointsDict)
-                    .Select(r =>
-                    {
-                        try
-                        {
-                            return r.WithSlavesExpanded(pointsDict);
-                        }
-                        catch (InvalidPointCascadeException ex)
-                        {
-                            errors.Add($"Route {r.FromSignal}-{r.ToSignal}: {ex.Message}");
-                            LogSlaveCascadeConflict(r, ex.Message);
-                            return r;
-                        }
-                    })
-                    .ToList();
+                var routes = data.RoutesAsOperated();
+                foreach (var (route, conflict) in routes)
+                {
+                    if (conflict is null) continue;
+                    errors.Add($"Route {route.FromSignal}-{route.ToSignal}: {conflict}");
+                    LogSlaveCascadeConflict(route, conflict);
+                }
+                trainRoutes = [.. routes.Select(checkedRoute => checkedRoute.Route)];
                 lockReleaseDelaySeconds = data.LockReleaseDelaySeconds;
                 // Flank protection commands are parsed without addresses, like route point commands.
                 shuntingAreas = data.ShuntingAreas.UpdateFlankProtectionWithPointAddresses(pointsDict).ToList();
@@ -346,46 +345,14 @@ public sealed partial class YardDataService : IYardDataService, IDisposable
         var validRoutes = new List<TrainRouteCommand>();
         var invalidRoutes = new List<TrainRouteCommand>();
 
-        // Build lookups
-        var pointNumbers = new HashSet<int>(points.Select(p => p.Number));
-        var hiddenPointNumbers = new HashSet<int>(points.Where(p => p.IsHidden).Select(p => p.Number));
-        var topologyPointLabels = new HashSet<int>(topology.Points
-            .Select(p => int.TryParse(new string(p.Label.TakeWhile(char.IsDigit).ToArray()), out var n) ? n : 0)
-            .Where(n => n > 0));
-        var signalNames = new HashSet<int>(topology.Signals
-            .Select(s => int.TryParse(s.Name, out var n) ? n : 0)
-            .Where(n => n > 0));
-
-        var routeValidator = new TrainRouteValidator(topology, _loggerFactory.CreateLogger<TrainRouteValidator>());
+        var consistency = new RouteConsistency(topology, points, _loggerFactory.CreateLogger<TrainRouteValidator>());
 
         foreach (var route in trainRoutes)
         {
-            var errors = new List<string>();
+            foreach (var number in consistency.UndrawnPointsIn(route))
+                LogRoutePointNotInTopology(route.FromSignal, route.ToSignal, number);
 
-            // Check signals exist in topology
-            if (!signalNames.Contains(route.FromSignal))
-                errors.Add($"FromSignal {route.FromSignal} not in topology");
-            if (!signalNames.Contains(route.ToSignal))
-                errors.Add($"ToSignal {route.ToSignal} not in topology");
-
-            // Check points exist in Points.txt
-            foreach (var pointCommand in route.PointCommands)
-            {
-                if (!pointNumbers.Contains(pointCommand.Number))
-                    errors.Add($"Point {pointCommand.Number} not in points configuration");
-            }
-
-            // Check on-route points exist in topology (skip hidden points)
-            foreach (var pointCommand in route.OnRoutePoints)
-            {
-                if (!topologyPointLabels.Contains(pointCommand.Number) && !hiddenPointNumbers.Contains(pointCommand.Number))
-                    LogRoutePointNotInTopology(route.FromSignal, route.ToSignal, pointCommand.Number);
-            }
-
-            // Check path exists in topology graph
-            if (errors.Count == 0 && !routeValidator.ValidateRoute(route))
-                errors.Add($"No valid path in topology for route {route.FromSignal}-{route.ToSignal}");
-
+            var errors = consistency.ErrorsIn(route);
             if (errors.Count > 0)
             {
                 LogRouteValidationErrors(route.FromSignal, route.ToSignal, string.Join("; ", errors));

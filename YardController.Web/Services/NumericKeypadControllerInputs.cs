@@ -232,6 +232,7 @@ public sealed partial class NumericKeypadControllerInputs(ILogger<NumericKeypadC
                             queued.Role);
                     }
                     _queuedRoutes.RemoveAll(q => q.StationName.Equals(_currentStation, StringComparison.OrdinalIgnoreCase));
+                    PublishQueueLength();
                 }
                 else
                 {
@@ -831,6 +832,7 @@ public sealed partial class NumericKeypadControllerInputs(ILogger<NumericKeypadC
             {
                 // Queue the conflicting route for automatic execution when blocking route clears
                 _queuedRoutes.Add(new QueuedRoute(_currentStation, trainRouteCommand, trainNumber, role));
+                PublishQueueLength();
                 var effectiveTrainNumber = trainNumber ?? (RouteSection(trainRouteCommand, trainRouteCommand.FromSignal) is { } queuedSection
                     ? _trainNumberService.GetTrainNumber(_currentStation, queuedSection)
                     : null);
@@ -854,6 +856,7 @@ public sealed partial class NumericKeypadControllerInputs(ILogger<NumericKeypadC
                 {
                     var removed = _queuedRoutes[queuedIndex];
                     _queuedRoutes.RemoveAt(queuedIndex);
+                    PublishQueueLength();
                     _trainRouteNotificationService.NotifyQueuedRouteCancelled(
                         _currentStation, removed.Route,
                         RouteMessages.QueuedCancelled(removed.Route.State.IsShunting, removed.Route.ToSignal), role);
@@ -997,6 +1000,7 @@ public sealed partial class NumericKeypadControllerInputs(ILogger<NumericKeypadC
             if (IsFreeOfActiveRoutes(queued.Route) && !ConflictsWithQueuedRoute(queued.Route, i))
             {
                 _queuedRoutes.RemoveAt(i);
+                PublishQueueLength();
                 i--;
                 _trainRouteNotificationService.NotifyQueuedRouteCancelled(
                     _currentStation, queued.Route, "", queued.Role);
@@ -1004,6 +1008,9 @@ public sealed partial class NumericKeypadControllerInputs(ILogger<NumericKeypadC
             }
         }
     }
+
+    private void PublishQueueLength() => CurrentLockings.QueuedRouteCount =
+        _queuedRoutes.Count(queued => queued.StationName.Equals(_currentStation, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
     /// True if no active route stands in the way: neither one holding a point this route needs,

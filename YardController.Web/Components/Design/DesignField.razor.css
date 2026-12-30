@@ -1,0 +1,23 @@
+.field {
+    display: grid;
+    gap: 3px;
+    margin-bottom: 10px;
+}
+
+.field input {
+    padding: 6px 8px;
+    background: #111;
+    color: #eee;
+    border: 1px solid #555;
+    border-radius: 4px;
+    font: inherit;
+}
+
+.field input[aria-invalid] {
+    border-color: #ff5555;
+}
+
+.refusal {
+    margin: -6px 0 10px;
+    color: #ff8080;
+}

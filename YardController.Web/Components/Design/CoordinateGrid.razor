@@ -1,0 +1,38 @@
+@using Tellurian.Trains.YardController.Model
+
+@* One square around each coordinate, only to tell which of them the pointer is at. *@
+<g id="coordinates" fill="transparent">
+    @for (var row = 0; row <= Rows; row++)
+    {
+        @for (var column = 0; column <= Columns; column++)
+        {
+            var coordinate = new GridCoordinate(row, column);
+            <rect x="@YardGeometry.F((column - 0.5) * CellSize)" y="@YardGeometry.F((row - 0.5) * CellSize)"
+                  width="@CellSize" height="@CellSize" @onmouseover="() => Pointer.MoveTo(coordinate)" />
+        }
+    }
+</g>
+
+@code {
+    private (int, int, int) _drawn;
+
+    [Parameter, EditorRequired]
+    public CoordinatePointer Pointer { get; set; } = null!;
+
+    [Parameter]
+    public int Rows { get; set; }
+
+    [Parameter]
+    public int Columns { get; set; }
+
+    [Parameter]
+    public int CellSize { get; set; }
+
+    protected override bool ShouldRender()
+    {
+        var size = (Rows, Columns, CellSize);
+        if (size == _drawn) return false;
+        _drawn = size;
+        return true;
+    }
+}

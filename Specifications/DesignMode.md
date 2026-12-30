@@ -2,7 +2,7 @@
 
 **Drawing and editing a station in the web page instead of in its text file**
 
-Status: proposal, stage 1 (§13) implemented · Applies to: `YardController.Model`, `YardController.Web`
+Status: stages 1 and 2 (§13) implemented, the rest a proposal · Applies to: `YardController.Model`, `YardController.Web`
 
 ---
 
@@ -28,8 +28,8 @@ editing the same draft together, and operating the yard from the design page.
 
 ## 2. Decisions
 
-D1 and D9 are confirmed. The others are proposals until confirmed, and those marked **Q** depend on an
-open question in §12.
+D1 and D9 are confirmed. The others are implemented as proposed, and can still be changed; those marked
+**Q** depend on an open question in §12.
 
 | # | Proposed decision |
 |---|---|
@@ -218,8 +218,11 @@ where there is one, the coordinate, and never throws for a faulty file. A line t
 has a warning in every section that describes the yard, and a point or signal number used twice is an
 error, since the station does not load with one.
 
-The route checks in `YardDataService.ValidateConsistency` are private to it and must be moved to where
-both can use them.
+The routes are checked by `RouteConsistency`, which `YardDataService` uses as well when a station loads.
+The texts of the problems are in English only, as they are in the log.
+
+A change is also read back before it is kept. One that the file would not repeat exactly as asked, such as
+a signal text containing `]`, is refused where it was typed.
 
 Reading a whole station after every edit is fast enough. Measured in a Release build on the
 development Mac, the median is 9 ms for Munkeröd and 16 ms for Öxnered, which is the slowest. The edit
@@ -264,10 +267,12 @@ as well as by the page. It is meant to be on while building and off during a mee
 | `StationReading` | Model | The station read from a document, its problems, and the line each object came from. |
 | `StationDiagnostic` | Model | One problem: severity, message, line number, coordinate. |
 | `StationDesignSession` | Web, scoped | The draft of one page: its `StationDocumentHistory`, selection, problems. |
+| `RouteConsistency` | Model | Which routes cannot be set, and why. |
+| `YardGeometry` | Web | Where things are in the diagram, shared by `YardView` and `DesignView`. |
 | `StationFileStore` | Web, singleton | Reads and writes station files, keeps backups, detects changes on disk, and enforces D4 and D5. |
 | `Design.razor` | Web | The page: toolbar, properties, problem list. |
 | `DesignView.razor` | Web | The diagram, with tools and selection. |
-| `DesignView.razor.js` | Web | Pointer handling: preview lines, dragging, right-click, long press. |
+| `DesignView.razor.js` | Web | Stage 3: preview lines and dragging. Right-click and long press need no JavaScript. |
 
 ### 11.2 Existing components
 
@@ -275,10 +280,11 @@ as well as by the page. It is meant to be on while building and off during a mee
 |---|---|
 | `UnifiedStationParser` | Returns diagnostics, and the line each object came from. |
 | `UnifiedStationWriter` | Its formatting of single lines is reused by `StationDocument`. |
-| `YardView` | The drawing of tracks, points and platforms is moved to components shared with `DesignView`. It must look exactly as before. |
+| `YardView` | The drawing of grid, tracks at rest, gaps, platforms and labels is moved to components shared with `DesignView`. It looks exactly as before. |
 | `YardDataService` | The route checks are moved out so the draft can use them. |
+| `NumericKeypadControllerInputs` | Says how many routes are queued, in `TrainRouteLockings.QueuedRouteCount`. |
 
-`DesignView` is separate from `YardView` because `YardView` is already 1,753 lines and nearly all of
+`DesignView` is separate from `YardView` because `YardView` is large and nearly all of
 its logic concerns operation: routes, occupancy, train numbers and commands.
 
 ### 11.3 Pointer handling
@@ -309,7 +315,7 @@ Each stage is usable on its own.
 | Stage | Content | Done when |
 |---|---|---|
 | 1 ✔ | `StationDocument`, diagnostics from the parser, line numbers | An unedited document gives back all four station files byte for byte, and tests show that each edit changes only the expected lines |
-| 2 | The page, selection, right-click, properties, undo, Apply, backup, `AllowDesign` | Addresses, types and directions can be changed without opening the text file |
-| 3 | Drawing track, points, signals and labels; moving, renumbering, inserting rows and columns | A small station such as Steinsnes can be drawn from an empty grid, except its stretches and routes |
+| 2 ✔ | The page, selection, right-click, properties, undo, Apply, backup, `AllowDesign` | Addresses, types and directions can be changed without opening the text file |
+| 3 | Drawing track, points, signals and labels; moving, inserting rows and columns | A small station such as Steinsnes can be drawn from an empty grid, except its stretches and routes |
 | 4 | Stretches, crossings, slips, platforms, gaps, uncontrolled track | The diagram of Munkeröd and Öxnered can be fully edited |
 | 5 | Routes and shunting areas: click from and to signal, see the path, choose flank protection, pick the points of an area | The text file is needed only for translations, buttons, settings and the turntable |

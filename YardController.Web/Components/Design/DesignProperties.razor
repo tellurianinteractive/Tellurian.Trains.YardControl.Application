@@ -1,0 +1,140 @@
+@using System.Globalization
+@using Tellurian.Trains.YardController.Model
+@using Tellurian.Trains.YardController.Model.Control
+@using Tellurian.Trains.YardController.Model.Control.Extensions
+@using YardController.Web.Resources
+@using YardController.Web.Services
+
+<aside class="properties">
+    @if (Session.Selected is { } item && Session.LineOf(item) is { } line)
+    {
+        <h2>@Session.NameOf(item)</h2>
+        <div @key="item">
+            @switch (item)
+            {
+                case SignalItem signalItem when Session.FindSignal(signalItem.Name) is { } signal:
+                    var hardware = Session.HardwareOf(signal.Name);
+                    <DesignField Label="@DesignMessages.Number" Value="@signal.Name" OnCommit="text => Session.RenumberSignal(signal.Name, text)" OnCommitted="OnChanged" />
+                    <DesignField Label="@DesignMessages.DisplayedText" Value="@(signal.Label ?? "")"
+                                 OnCommit="text => Session.ChangeSignal(signal.Name, s => s with { Label = string.IsNullOrWhiteSpace(text) ? null : text.Trim() })" OnCommitted="OnChanged" />
+                    <label class="field">
+                        <span>@DesignMessages.Type</span>
+                        <select value="@signal.Type" @onchange="args => ChangeType(signal, args)">
+                            @foreach (var type in Enum.GetValues<SignalType>())
+                            {
+                                <option value="@type">@DesignMessages.TypeName(type)</option>
+                            }
+                        </select>
+                    </label>
+                    <label class="field">
+                        <span>@DesignMessages.Direction</span>
+                        <select value="@(signal.DrivesRight ? Right : Left)" @onchange="args => Done(Session.ChangeSignal(signal.Name, s => s with { DrivesRight = Is(args, Right) }))">
+                            <option value="@Right">@DesignMessages.DirectionRight</option>
+                            <option value="@Left">@DesignMessages.DirectionLeft</option>
+                        </select>
+                    </label>
+                    <DesignField Label="@DesignMessages.Address" Value="@Text(hardware?.Address)" OnCommit="text => Session.ChangeSignalAddresses(signal.Name, text, Text(hardware?.FeedbackAddress))" OnCommitted="OnChanged" />
+                    <DesignField Label="@DesignMessages.FeedbackAddress" Value="@Text(hardware?.FeedbackAddress)" OnCommit="text => Session.ChangeSignalAddresses(signal.Name, Text(hardware?.Address), text)" OnCommitted="OnChanged" />
+                    break;
+
+                case PointItem pointItem when Session.FindPoint(pointItem.Label) is { } point:
+                    var motors = Session.HardwareOf(point);
+                    <DesignField Label="@DesignMessages.Number" Value="@point.Label.PointNumberText" OnCommit="text => Session.RenumberPoint(point.Label, text)" OnCommitted="OnChanged" />
+                    <label class="field">
+                        <span>@DesignMessages.Direction</span>
+                        <select value="@(point.Direction == DivergeDirection.Forward ? Right : Left)" @onchange="args => Done(Session.ChangePoint(point.Label, p => p with { Direction = Is(args, Right) ? DivergeDirection.Forward : DivergeDirection.Backward }))">
+                            <option value="@Right">@DesignMessages.DirectionRight</option>
+                            <option value="@Left">@DesignMessages.DirectionLeft</option>
+                        </select>
+                    </label>
+                    <label class="choice">
+                        <input type="checkbox" checked="@point.ExplicitEndIsStraight" @onchange="args => Done(Session.ChangePoint(point.Label, p => p with { ExplicitEndIsStraight = args.Value is true }))" />
+                        @DesignMessages.With(DesignMessages.ArmIsStraight, point.ExplicitEnd)
+                    </label>
+                    <DesignField Label="@DesignMessages.Addresses" Value="@Session.AddressesOf(point)" OnCommit="text => Session.ChangePointAddresses(point.Label, text)" OnCommitted="OnChanged" />
+                    @if (motors is not null)
+                    {
+                        <ul class="explanation">
+                            @foreach (var explanation in PointAddressExplanation.Of(motors))
+                            {
+                                <li>@explanation</li>
+                            }
+                        </ul>
+                    }
+                    <DesignField Label="@DesignMessages.CoupledWhenStraight" Example="@DesignMessages.CoupledExample" Value="@Coupled(motors, PointPosition.Straight)"
+                                 OnCommit="text => Session.ChangeCoupledPoints(point.Label, text, Coupled(motors, PointPosition.Diverging))" OnCommitted="OnChanged" />
+                    <DesignField Label="@DesignMessages.CoupledWhenDiverging" Example="@DesignMessages.CoupledExample" Value="@Coupled(motors, PointPosition.Diverging)"
+                                 OnCommit="text => Session.ChangeCoupledPoints(point.Label, Coupled(motors, PointPosition.Straight), text)" OnCommitted="OnChanged" />
+                    break;
+
+                case StretchItem stretchItem when Session.FindStretch(stretchItem.Number) is { } stretch:
+                    var addresses = string.Join(',', stretch.Addresses.Select(address => Text(address)));
+                    <DesignField Label="@DesignMessages.Addresses" Value="@addresses" OnCommit="text => Session.ChangeStretch(stretch.Number, text, stretch.RequiresManualRelease)" OnCommitted="OnChanged" />
+                    <label class="choice">
+                        <input type="checkbox" checked="@stretch.RequiresManualRelease" disabled="@(stretch.Addresses.Count == 0)"
+                               @onchange="args => Done(Session.ChangeStretch(stretch.Number, addresses, args.Value is true))" />
+                        @DesignMessages.ManualRelease
+                    </label>
+                    break;
+
+                case LabelItem labelItem when Session.FindLabel(labelItem.LineNumber) is { } label:
+                    <DesignField Label="@DesignMessages.LabelText" Value="@label.Text" OnCommit="text => Session.ChangeLabel(labelItem.LineNumber, text)" OnCommitted="OnChanged" />
+                    break;
+
+                case PlatformItem platformItem when Session.FindPlatform(platformItem.LineNumber) is { } platform:
+                    <label class="field">
+                        <span>@DesignMessages.Side</span>
+                        <select value="@platform.Side" @onchange="args => Done(Session.ChangePlatform(platformItem.LineNumber, Is(args, nameof(PlatformSide.Over)) ? PlatformSide.Over : PlatformSide.Under))">
+                            <option value="@PlatformSide.Under">@DesignMessages.SideUnder</option>
+                            <option value="@PlatformSide.Over">@DesignMessages.SideOver</option>
+                        </select>
+                    </label>
+                    break;
+            }
+        </div>
+        @if (_refusal is { } refusal)
+        {
+            <p class="refusal" role="alert">@DesignMessages.Refusal(refusal)</p>
+        }
+        <p class="line">@DesignMessages.With(DesignMessages.LineInFile, line.Number)<code>@line.Text</code></p>
+    }
+    else
+    {
+        <h2>@DesignMessages.Properties</h2>
+        <p class="hint">@DesignMessages.SelectHint</p>
+    }
+</aside>
+
+@code {
+    private const string Right = "right";
+    private const string Left = "left";
+
+    private StationEditRefusal? _refusal;
+
+    [Parameter, EditorRequired]
+    public StationDesignSession Session { get; set; } = null!;
+
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    protected override void OnParametersSet() => _refusal = null;
+
+    private Task ChangeType(SignalDefinition signal, ChangeEventArgs args) =>
+        Enum.TryParse<SignalType>(args.Value?.ToString(), out var type)
+            ? Done(Session.ChangeSignal(signal.Name, definition => definition with { Type = type }))
+            : Task.CompletedTask;
+
+    private async Task Done(StationEditRefusal? refusal)
+    {
+        if (refusal is null) await OnChanged.InvokeAsync();
+        _refusal = refusal;
+    }
+
+    private static bool Is(ChangeEventArgs args, string value) => args.Value?.ToString() == value;
+
+    private static string Text(int? address) => address?.ToString(CultureInfo.InvariantCulture) ?? "";
+
+    private static string Coupled(Point? point, PointPosition whenMaster) => string.Join(',', (point?.Slaves ?? [])
+        .Where(coupled => coupled.WhenMaster == whenMaster)
+        .Select(coupled => $"{coupled.Number}{coupled.Position.Sign}"));
+}

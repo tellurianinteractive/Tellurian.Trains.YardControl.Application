@@ -462,7 +462,11 @@ public partial class UnifiedStationParser
         {
             var parts = token.Split(';', 2, StringSplitOptions.TrimEntries);
             var (address, subPoint, messageKind) = parts[0].ToAddressWithSubPointAndKind();
-            if (address == 0) continue;
+            if (address == 0)
+            {
+                LogInvalidPointAddress(parts[0], number);
+                continue;
+            }
 
             int? feedbackAddress = null;
             int? otherEndAddress = null;
@@ -1527,6 +1531,9 @@ public partial class UnifiedStationParser
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Invalid occupancy section number in line: {Line}")]
     private partial void LogInvalidOccupancySectionNumber(string line);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Invalid address '{Address}' for point {Point}")]
+    private partial void LogInvalidPointAddress(string address, int point);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Invalid feedback address '{Address}' for point {Point}; the motor address is listened to instead")]
     private partial void LogInvalidPointFeedbackAddress(string address, int point);

@@ -12,6 +12,8 @@ public sealed partial class TrainRouteLockings(ILogger<TrainRouteLockings> logge
     private HashSet<int> _shunterOwnedPoints = [];
 
     public IEnumerable<PointLock> PointLocks => _pointLocks.AsReadOnly();
+    /// <summary>How many routes wait for others to be cleared. The input pipeline holds the queue and says so here.</summary>
+    public int QueuedRouteCount { get; internal set; }
     public IReadOnlyList<TrainRouteCommand> CurrentRoutes => _currentTrainRouteCommands.AsReadOnly();
     public IEnumerable<PointCommand> PointCommands => _pointLocks.Select(pl => pl.PointCommand);
 

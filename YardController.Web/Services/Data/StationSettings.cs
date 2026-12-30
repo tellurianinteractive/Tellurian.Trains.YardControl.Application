@@ -29,4 +29,7 @@ public record StationConfig
 public record StationSettings
 {
     public System.Collections.ObjectModel.Collection<StationConfig> Stations { get; init; } = [];
+
+    /// <summary>Whether stations can be changed from the web page. Anyone on the layout network can, so it is off unless asked for.</summary>
+    public bool AllowDesign { get; init; }
 }

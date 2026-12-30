@@ -1,0 +1,294 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Design" xml:space="preserve">
+    <value>Redigera</value>
+  </data>
+  <data name="Title" xml:space="preserve">
+    <value>Redigering av {0}</value>
+  </data>
+  <data name="Undo" xml:space="preserve">
+    <value>Ångra</value>
+  </data>
+  <data name="Redo" xml:space="preserve">
+    <value>Gör om</value>
+  </data>
+  <data name="Apply" xml:space="preserve">
+    <value>Verkställ</value>
+  </data>
+  <data name="Discard" xml:space="preserve">
+    <value>Förkasta</value>
+  </data>
+  <data name="Cancel" xml:space="preserve">
+    <value>Avbryt</value>
+  </data>
+  <data name="BackToYard" xml:space="preserve">
+    <value>Tillbaka till bangården</value>
+  </data>
+  <data name="Properties" xml:space="preserve">
+    <value>Egenskaper</value>
+  </data>
+  <data name="SelectHint" xml:space="preserve">
+    <value>Klicka på ett objekt för att se dess egenskaper. Högerklicka för mer.</value>
+  </data>
+  <data name="Signal" xml:space="preserve">
+    <value>Signal {0}</value>
+  </data>
+  <data name="Point" xml:space="preserve">
+    <value>Växel {0}</value>
+  </data>
+  <data name="Label" xml:space="preserve">
+    <value>Text {0}</value>
+  </data>
+  <data name="Platform" xml:space="preserve">
+    <value>Plattform {0}</value>
+  </data>
+  <data name="Stretch" xml:space="preserve">
+    <value>Spårledning {0}</value>
+  </data>
+  <data name="Number" xml:space="preserve">
+    <value>Nummer</value>
+  </data>
+  <data name="DisplayedText" xml:space="preserve">
+    <value>Visad text</value>
+  </data>
+  <data name="Type" xml:space="preserve">
+    <value>Typ</value>
+  </data>
+  <data name="Direction" xml:space="preserve">
+    <value>Riktning</value>
+  </data>
+  <data name="DirectionRight" xml:space="preserve">
+    <value>Åt höger</value>
+  </data>
+  <data name="DirectionLeft" xml:space="preserve">
+    <value>Åt vänster</value>
+  </data>
+  <data name="Address" xml:space="preserve">
+    <value>Adress</value>
+  </data>
+  <data name="FeedbackAddress" xml:space="preserve">
+    <value>Återrapporteringsadress</value>
+  </data>
+  <data name="Addresses" xml:space="preserve">
+    <value>Adresser</value>
+  </data>
+  <data name="CoupledWhenStraight" xml:space="preserve">
+    <value>Kopplade vid rakt</value>
+  </data>
+  <data name="CoupledWhenDiverging" xml:space="preserve">
+    <value>Kopplade vid avvikande</value>
+  </data>
+  <data name="CoupledExample" xml:space="preserve">
+    <value>Till exempel 10+,9-</value>
+  </data>
+  <data name="ArmIsStraight" xml:space="preserve">
+    <value>Spåret till {0} är det raka</value>
+  </data>
+  <data name="LabelText" xml:space="preserve">
+    <value>Text</value>
+  </data>
+  <data name="Side" xml:space="preserve">
+    <value>Sida</value>
+  </data>
+  <data name="SideUnder" xml:space="preserve">
+    <value>Under spåret</value>
+  </data>
+  <data name="SideOver" xml:space="preserve">
+    <value>Över spåret</value>
+  </data>
+  <data name="ManualRelease" xml:space="preserve">
+    <value>Förblir belagd tills den frigörs för hand</value>
+  </data>
+  <data name="LineInFile" xml:space="preserve">
+    <value>Rad {0} i filen</value>
+  </data>
+  <data name="Delete" xml:space="preserve">
+    <value>Ta bort</value>
+  </data>
+  <data name="ReferredToBy" xml:space="preserve">
+    <value>Dessa rader hänvisar till den:</value>
+  </data>
+  <data name="DeleteOnlyThis" xml:space="preserve">
+    <value>Ta bort bara den</value>
+  </data>
+  <data name="DeleteWithRoutes" xml:space="preserve">
+    <value>Ta bort med dess vägar</value>
+  </data>
+  <data name="ReverseDirection" xml:space="preserve">
+    <value>Vänd riktning</value>
+  </data>
+  <data name="Problems" xml:space="preserve">
+    <value>Problem: {0}</value>
+  </data>
+  <data name="NoProblems" xml:space="preserve">
+    <value>Inga problem hittade</value>
+  </data>
+  <data name="Unapplied" xml:space="preserve">
+    <value>Ändringar ej verkställda</value>
+  </data>
+  <data name="Applied" xml:space="preserve">
+    <value>Ändringarna är verkställda</value>
+  </data>
+  <data name="NotAllowed" xml:space="preserve">
+    <value>Redigering är avstängd i inställningarna</value>
+  </data>
+  <data name="YardInUse" xml:space="preserve">
+    <value>Kan inte verkställas medan bangården används:</value>
+  </data>
+  <data name="Faulty" xml:space="preserve">
+    <value>Stationen skulle inte kunna läsas in med dessa ändringar. Se problemen.</value>
+  </data>
+  <data name="ChangedOnDisk" xml:space="preserve">
+    <value>Filen har ändrats av någon annan sedan du öppnade den.</value>
+  </data>
+  <data name="Overwrite" xml:space="preserve">
+    <value>Skriv över den</value>
+  </data>
+  <data name="NotWritten" xml:space="preserve">
+    <value>Filen kunde inte skrivas. Den är oförändrad.</value>
+  </data>
+  <data name="ObstacleRoute" xml:space="preserve">
+    <value>Väg {0} är lagd</value>
+  </data>
+  <data name="ObstacleQueued" xml:space="preserve">
+    <value>Köade vägar: {0}</value>
+  </data>
+  <data name="ObstacleArea" xml:space="preserve">
+    <value>Växlingsområde {0} är frigivet</value>
+  </data>
+  <data name="CannotOpen" xml:space="preserve">
+    <value>Stationsfilen kan inte redigeras här. Den saknas, eller är inte sparad som UTF-8.</value>
+  </data>
+  <data name="Unreadable" xml:space="preserve">
+    <value>Stationsfilen har ett fel som först måste rättas i filen:</value>
+  </data>
+  <data name="DiscardQuestion" xml:space="preserve">
+    <value>Förkasta alla ändringar?</value>
+  </data>
+  <data name="LeaveQuestion" xml:space="preserve">
+    <value>Lämna utan att verkställa ändringarna?</value>
+  </data>
+  <data name="Leave" xml:space="preserve">
+    <value>Lämna</value>
+  </data>
+  <data name="TypeDefault" xml:space="preserve">
+    <value>Huvudsignal</value>
+  </data>
+  <data name="TypeHidden" xml:space="preserve">
+    <value>Dold</value>
+  </data>
+  <data name="TypeOutboundMain" xml:space="preserve">
+    <value>Utfartssignal</value>
+  </data>
+  <data name="TypeInboundMain" xml:space="preserve">
+    <value>Infartssignal</value>
+  </data>
+  <data name="TypeMainDwarf" xml:space="preserve">
+    <value>Huvuddvärgsignal</value>
+  </data>
+  <data name="TypeShuntingDwarf" xml:space="preserve">
+    <value>Dvärgsignal</value>
+  </data>
+  <data name="TypeBufferStop" xml:space="preserve">
+    <value>Stoppbock</value>
+  </data>
+  <data name="TypeFictitious" xml:space="preserve">
+    <value>Informationspunkt</value>
+  </data>
+  <data name="TypeFictitiousShunting" xml:space="preserve">
+    <value>Informationspunkt, endast växling</value>
+  </data>
+  <data name="RefusedNotFound" xml:space="preserve">
+    <value>Den finns inte längre på stationen</value>
+  </data>
+  <data name="RefusedNumberTaken" xml:space="preserve">
+    <value>Numret används redan</value>
+  </data>
+  <data name="RefusedInvalidNumber" xml:space="preserve">
+    <value>Inte ett nummer som kan användas</value>
+  </data>
+  <data name="RefusedNotUnderstood" xml:space="preserve">
+    <value>Kan inte tolkas</value>
+  </data>
+  <data name="RefusedAddressNeeded" xml:space="preserve">
+    <value>Kräver en adress</value>
+  </data>
+  <data name="RefusedOther" xml:space="preserve">
+    <value>Ändringen kan inte göras</value>
+  </data>
+  <data name="ClosedIsStraight" xml:space="preserve">
+    <value>{0}: stängd är rakt</value>
+  </data>
+  <data name="ClosedIsDiverging" xml:space="preserve">
+    <value>{0}: stängd är avvikande</value>
+  </data>
+  <data name="OnlyStraight" xml:space="preserve">
+    <value>sänds endast för rakt</value>
+  </data>
+  <data name="OnlyDiverging" xml:space="preserve">
+    <value>sänds endast för avvikande</value>
+  </data>
+  <data name="ReportedOn" xml:space="preserve">
+    <value>läget rapporteras på {0}</value>
+  </data>
+  <data name="EndsReportedOn" xml:space="preserve">
+    <value>rakt rapporteras på {0}, avvikande på {1}</value>
+  </data>
+</root>

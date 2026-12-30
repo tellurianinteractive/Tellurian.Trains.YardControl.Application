@@ -1,0 +1,63 @@
+.properties {
+    width: 290px;
+    flex: none;
+    padding: 14px 16px;
+    overflow-y: auto;
+    background: #222;
+    border-left: 1px solid #444;
+}
+
+h2 {
+    margin: 0 0 14px;
+    font-size: 1.1rem;
+    color: #fff;
+}
+
+.field {
+    display: grid;
+    gap: 3px;
+    margin-bottom: 10px;
+}
+
+.field select {
+    padding: 6px 8px;
+    background: #111;
+    color: #eee;
+    border: 1px solid #555;
+    border-radius: 4px;
+    font: inherit;
+}
+
+.choice {
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+    margin-bottom: 12px;
+}
+
+.explanation {
+    margin: -4px 0 12px;
+    padding-left: 18px;
+    color: #aaa;
+    font-size: 0.85rem;
+}
+
+.refusal {
+    color: #ff8080;
+}
+
+.hint, .line {
+    color: #aaa;
+    font-size: 0.85rem;
+}
+
+.line code {
+    display: block;
+    margin-top: 4px;
+    padding: 6px 8px;
+    background: #111;
+    color: #ddd;
+    border-radius: 4px;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}

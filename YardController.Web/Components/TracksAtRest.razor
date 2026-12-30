@@ -1,0 +1,33 @@
+@using Tellurian.Trains.YardController.Model
+
+@foreach (var link in Geometry.Topology.Graph.Links.Where(l => !l.IsUncontrolled && IsColoured?.Invoke(l) != true))
+{
+    var (x1, y1) = Geometry.ToPixel(link.FromNode.Coordinate);
+    var (x2, y2) = Geometry.ToPixel(link.ToNode.Coordinate);
+    <line x1="@x1" y1="@y1" x2="@x2" y2="@y2" stroke="@EbicosColours.Grey" />
+}
+@* Track outside the controlled area: the same width as any track, drawn as an outline a
+   quarter of the width thick. Every outer line first, then the hollow over them, so
+   where two links meet the hollow is not cut by the neighbour's outline. *@
+@foreach (var link in Geometry.Topology.Graph.Links.Where(l => l.IsUncontrolled))
+{
+    var (x1, y1) = Geometry.ToPixel(link.FromNode.Coordinate);
+    var (x2, y2) = Geometry.ToPixel(link.ToNode.Coordinate);
+    <line x1="@x1" y1="@y1" x2="@x2" y2="@y2" stroke="@EbicosColours.Grey" />
+}
+@foreach (var link in Geometry.Topology.Graph.Links.Where(l => l.IsUncontrolled))
+{
+    var (x1, y1) = Geometry.ToPixel(link.FromNode.Coordinate);
+    var (x2, y2) = Geometry.ToPixel(link.ToNode.Coordinate);
+    <line x1="@x1" y1="@y1" x2="@x2" y2="@y2" stroke="@EbicosColours.Background"
+          stroke-width="@YardGeometry.F(Geometry.TrackThickness * 0.5)" stroke-linecap="butt" />
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public YardGeometry Geometry { get; set; }
+
+    /// <summary>Links that something is going on at, and that are drawn over these in another colour.</summary>
+    [Parameter]
+    public Func<TrackLink, bool>? IsColoured { get; set; }
+}

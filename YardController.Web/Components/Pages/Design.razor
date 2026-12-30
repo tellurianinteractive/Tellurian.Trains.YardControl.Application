@@ -1,0 +1,330 @@
+@page "/{Station}/design"
+@rendermode InteractiveServer
+@using Tellurian.Trains.YardController.Model
+@using YardController.Web.Components.Design
+@using YardController.Web.Resources
+@using YardController.Web.Services
+@inject IStationFileStore Store
+@inject IYardDataService YardDataService
+@inject StationDesignSession Session
+@inject NavigationManager Navigation
+
+<PageTitle>@DesignMessages.With(DesignMessages.Title, _station)</PageTitle>
+
+<NavigationLock ConfirmExternalNavigation="Session.HasChanges" OnBeforeInternalNavigation="ConfirmLeaving" />
+
+@if (Session.Station is not null)
+{
+    <div class="design">
+        <header>
+            <h1>@DesignMessages.With(DesignMessages.Title, _station)</h1>
+            <button @onclick="Undo" disabled="@(!Session.CanUndo)">@DesignMessages.Undo</button>
+            <button @onclick="Redo" disabled="@(!Session.CanRedo)">@DesignMessages.Redo</button>
+            <button class="primary" @onclick="() => ApplyAsync(false)" disabled="@(!Session.HasChanges || _isApplying)">@DesignMessages.Apply</button>
+            <button @onclick="() => _question = Question.Discard" disabled="@(!Session.HasChanges)">@DesignMessages.Discard</button>
+            <CoordinateReadout Pointer="@_pointer" />
+            <span class="spacer"></span>
+            @if (Session.HasChanges)
+            {
+                <span class="unapplied">@DesignMessages.Unapplied</span>
+            }
+            <button @onclick="Leave">@DesignMessages.BackToYard</button>
+        </header>
+
+        @if (_outcome is { } outcome)
+        {
+            <div class="message @(outcome == StationApplyOutcome.Applied ? "good" : "bad")" role="status">
+                @DesignMessages.Outcome(outcome)
+                @if (outcome == StationApplyOutcome.YardInUse)
+                {
+                    @string.Join(", ", _obstacles.Select(DesignMessages.Obstacle))
+                }
+                @if (outcome == StationApplyOutcome.ChangedOnDisk)
+                {
+                    <button @onclick="() => ApplyAsync(true)">@DesignMessages.Overwrite</button>
+                    <button @onclick="DiscardAsync">@DesignMessages.Discard</button>
+                }
+                <button @onclick="() => _outcome = null" aria-label="@DesignMessages.Cancel">×</button>
+            </div>
+        }
+
+        <main>
+            <div class="diagram" tabindex="0" @onkeydown="OnKey" @onclick="() => Select(null)">
+                <DesignView Session="Session" Pointer="@_pointer" Marked="@_marked" OnPick="OnPick" />
+            </div>
+            <DesignProperties Session="Session" OnChanged="OnChanged" />
+        </main>
+
+        <section class="problems">
+            @if (Session.Problems.Count == 0)
+            {
+                <p>@DesignMessages.NoProblems</p>
+            }
+            else
+            {
+                <h2>@DesignMessages.With(DesignMessages.Problems, Session.Problems.Count)</h2>
+                <ul>
+                    @foreach (var problem in Session.Problems)
+                    {
+                        <li class="@(problem.Severity == StationDiagnosticSeverity.Error ? "error" : "")">
+                            <button @onclick="() => Show(problem)">@if (problem.LineNumber is { } line)
+                            {<span class="line">@line</span>}@problem.Message</button>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+    </div>
+
+    @if (_menu is { } menu)
+    {
+        <div class="backdrop" @onclick="CloseMenu" @oncontextmenu="CloseMenu" @oncontextmenu:preventDefault="true"></div>
+        <div class="menu" role="menu" style="left: min(@(YardGeometry.F(menu.X))px, calc(100vw - 260px)); top: min(@(YardGeometry.F(menu.Y))px, calc(100vh - 240px));">
+            @if (menu.Items.Count > 1)
+            {
+                @foreach (var item in menu.Items)
+                {
+                    <button role="menuitem" @onclick="() => ChooseFrom(menu, item)">@Session.NameOf(item)</button>
+                }
+            }
+            else
+            {
+                var item = menu.Items[0];
+                <strong>@Session.NameOf(item)</strong>
+                <button role="menuitem" @onclick="() => Select(item)">@DesignMessages.Properties</button>
+                @if (item is SignalItem or PointItem)
+                {
+                    <button role="menuitem" @onclick="() => Reverse(item)">@DesignMessages.ReverseDirection</button>
+                }
+                @if (item is not StretchItem)
+                {
+                    <button role="menuitem" class="danger" @onclick="() => AskToDelete(item)">@DesignMessages.Delete</button>
+                }
+            }
+        </div>
+    }
+
+    @if (_question != Question.None)
+    {
+        <div class="backdrop dim"></div>
+        <div class="dialog" role="alertdialog" aria-modal="true">
+            @switch (_question)
+            {
+                case Question.Discard:
+                    <p>@DesignMessages.DiscardQuestion</p>
+                    <button class="danger" @onclick="DiscardAsync">@DesignMessages.Discard</button>
+                    break;
+                case Question.Leave:
+                    <p>@DesignMessages.LeaveQuestion</p>
+                    <button class="danger" @onclick="LeaveAnyway">@DesignMessages.Leave</button>
+                    break;
+                case Question.Delete when _toDelete is { } item:
+                    <p><strong>@Session.NameOf(item)</strong></p>
+                    <p>@DesignMessages.ReferredToBy</p>
+                    <ul>
+                        @foreach (var (number, text) in Session.ReferencesTo(item))
+                        {
+                            <li><span class="line">@number</span><code>@text</code></li>
+                        }
+                    </ul>
+                    <button class="danger" @onclick="() => Delete(item, false)">@DesignMessages.DeleteOnlyThis</button>
+                    @if (Session.HasRoutes(item))
+                    {
+                        <button class="danger" @onclick="() => Delete(item, true)">@DesignMessages.DeleteWithRoutes</button>
+                    }
+                    break;
+            }
+            <button @onclick="() => _question = Question.None">@DesignMessages.Cancel</button>
+        </div>
+    }
+}
+else if (_isOpened)
+{
+    <div class="closed">
+        @if (Session.IsOpen)
+        {
+            <p>@DesignMessages.Unreadable</p>
+            <p><code>@Session.Problems[^1].LineNumber: @Session.Problems[^1].Message</code></p>
+        }
+        else
+        {
+            <p>@DesignMessages.CannotOpen</p>
+        }
+        <button @onclick="Leave">@DesignMessages.BackToYard</button>
+    </div>
+}
+
+@code {
+    private enum Question { None, Discard, Leave, Delete }
+
+    private readonly CoordinatePointer _pointer = new();
+    private string _station = "";
+    private bool _isOpened;
+    private bool _isApplying;
+    private bool _isLeaving;
+    private string? _leavingFor;
+    private Question _question;
+    private DesignItem? _toDelete;
+    private DesignPick? _menu;
+    private GridCoordinate? _marked;
+    private StationApplyOutcome? _outcome;
+    private IReadOnlyList<StationObstacle> _obstacles = [];
+
+    [Parameter]
+    public string Station { get; set; } = "";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var station = YardDataService.AvailableStations.FirstOrDefault(name => name.Equals(Station, StringComparison.OrdinalIgnoreCase));
+        if (!Store.IsDesignAllowed || station is null)
+        {
+            Navigation.NotFound();
+            return;
+        }
+        if (station == _station) return;
+        _station = station;
+        await Session.OpenAsync(station);
+        _isOpened = true;
+    }
+
+    private void OnChanged()
+    {
+        _outcome = null;
+        _marked = null;
+    }
+
+    private void Undo()
+    {
+        Session.Undo();
+        OnChanged();
+    }
+
+    private void Redo()
+    {
+        Session.Redo();
+        OnChanged();
+    }
+
+    private void OnPick(DesignPick pick)
+    {
+        if (pick.Items.Count == 0)
+        {
+            Select(null);
+        }
+        else if (pick.WantsMenu || (pick.Items.Count > 1 && pick.Items[0] is StretchItem))
+        {
+            // Which of the stretches over a track is meant cannot be guessed, so a click asks too.
+            Session.Select(pick.Items[0]);
+            _menu = pick;
+        }
+        else
+        {
+            Select(pick.Items[0]);
+        }
+    }
+
+    private void ChooseFrom(DesignPick menu, DesignItem item)
+    {
+        Session.Select(item);
+        _menu = menu.WantsMenu ? menu with { Items = [item] } : null;
+    }
+
+    private void Select(DesignItem? item)
+    {
+        _menu = null;
+        _marked = null;
+        Session.Select(item);
+    }
+
+    private void CloseMenu() => _menu = null;
+
+    private void Reverse(DesignItem item)
+    {
+        _menu = null;
+        Session.Reverse(item);
+        OnChanged();
+    }
+
+    private void AskToDelete(DesignItem item)
+    {
+        _menu = null;
+        if (Session.ReferencesTo(item).Count == 0)
+        {
+            Delete(item, false);
+            return;
+        }
+        _toDelete = item;
+        _question = Question.Delete;
+    }
+
+    private void Delete(DesignItem item, bool withRoutes)
+    {
+        _question = Question.None;
+        Session.Delete(item, withRoutes);
+        OnChanged();
+    }
+
+    private void Show(StationDiagnostic problem)
+    {
+        Select(problem.LineNumber is { } line ? Session.ItemAtLine(line) : null);
+        _marked = problem.Coordinate;
+    }
+
+    private void OnKey(KeyboardEventArgs args)
+    {
+        var isCommand = args.CtrlKey || args.MetaKey;
+        switch (args.Key.ToUpperInvariant())
+        {
+            case "Z" when isCommand && args.ShiftKey:
+            case "Y" when isCommand:
+                Redo();
+                break;
+            case "Z" when isCommand:
+                Undo();
+                break;
+            case "ESCAPE":
+                Select(null);
+                break;
+            case "DELETE" when Session.Selected is { } item and not StretchItem:
+                AskToDelete(item);
+                break;
+        }
+    }
+
+    private async Task ApplyAsync(bool overwrite)
+    {
+        _isApplying = true;
+        try
+        {
+            _outcome = await Session.ApplyAsync(overwrite);
+            _obstacles = _outcome == StationApplyOutcome.YardInUse ? Store.ObstaclesAt(_station) : [];
+        }
+        finally
+        {
+            _isApplying = false;
+        }
+    }
+
+    private async Task DiscardAsync()
+    {
+        _question = Question.None;
+        OnChanged();
+        await Session.OpenAsync(_station);
+    }
+
+    private void Leave() => Navigation.NavigateTo($"/{Uri.EscapeDataString(_station)}");
+
+    private void LeaveAnyway()
+    {
+        _isLeaving = true;
+        Navigation.NavigateTo(_leavingFor ?? "/");
+    }
+
+    private void ConfirmLeaving(LocationChangingContext context)
+    {
+        if (_isLeaving || !Session.HasChanges) return;
+        context.PreventNavigation();
+        _leavingFor = context.TargetLocation;
+        _question = Question.Leave;
+    }
+}

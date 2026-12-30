@@ -1,0 +1,294 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="metadata">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" />
+              </xsd:sequence>
+              <xsd:attribute name="name" use="required" type="xsd:string" />
+              <xsd:attribute name="type" type="xsd:string" />
+              <xsd:attribute name="mimetype" type="xsd:string" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="assembly">
+            <xsd:complexType>
+              <xsd:attribute name="alias" type="xsd:string" />
+              <xsd:attribute name="name" type="xsd:string" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+              <xsd:attribute ref="xml:space" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="Design" xml:space="preserve">
+    <value>Bearbeiten</value>
+  </data>
+  <data name="Title" xml:space="preserve">
+    <value>Bearbeitung von {0}</value>
+  </data>
+  <data name="Undo" xml:space="preserve">
+    <value>Rückgängig</value>
+  </data>
+  <data name="Redo" xml:space="preserve">
+    <value>Wiederholen</value>
+  </data>
+  <data name="Apply" xml:space="preserve">
+    <value>Übernehmen</value>
+  </data>
+  <data name="Discard" xml:space="preserve">
+    <value>Verwerfen</value>
+  </data>
+  <data name="Cancel" xml:space="preserve">
+    <value>Abbrechen</value>
+  </data>
+  <data name="BackToYard" xml:space="preserve">
+    <value>Zurück zum Bahnhof</value>
+  </data>
+  <data name="Properties" xml:space="preserve">
+    <value>Eigenschaften</value>
+  </data>
+  <data name="SelectHint" xml:space="preserve">
+    <value>Klicke auf ein Objekt, um seine Eigenschaften zu sehen. Rechtsklick für mehr.</value>
+  </data>
+  <data name="Signal" xml:space="preserve">
+    <value>Signal {0}</value>
+  </data>
+  <data name="Point" xml:space="preserve">
+    <value>Weiche {0}</value>
+  </data>
+  <data name="Label" xml:space="preserve">
+    <value>Text {0}</value>
+  </data>
+  <data name="Platform" xml:space="preserve">
+    <value>Bahnsteig {0}</value>
+  </data>
+  <data name="Stretch" xml:space="preserve">
+    <value>Gleisabschnitt {0}</value>
+  </data>
+  <data name="Number" xml:space="preserve">
+    <value>Nummer</value>
+  </data>
+  <data name="DisplayedText" xml:space="preserve">
+    <value>Angezeigter Text</value>
+  </data>
+  <data name="Type" xml:space="preserve">
+    <value>Typ</value>
+  </data>
+  <data name="Direction" xml:space="preserve">
+    <value>Richtung</value>
+  </data>
+  <data name="DirectionRight" xml:space="preserve">
+    <value>Nach rechts</value>
+  </data>
+  <data name="DirectionLeft" xml:space="preserve">
+    <value>Nach links</value>
+  </data>
+  <data name="Address" xml:space="preserve">
+    <value>Adresse</value>
+  </data>
+  <data name="FeedbackAddress" xml:space="preserve">
+    <value>Rückmeldeadresse</value>
+  </data>
+  <data name="Addresses" xml:space="preserve">
+    <value>Adressen</value>
+  </data>
+  <data name="CoupledWhenStraight" xml:space="preserve">
+    <value>Gekoppelt bei gerade</value>
+  </data>
+  <data name="CoupledWhenDiverging" xml:space="preserve">
+    <value>Gekoppelt bei abzweigend</value>
+  </data>
+  <data name="CoupledExample" xml:space="preserve">
+    <value>Zum Beispiel 10+,9-</value>
+  </data>
+  <data name="ArmIsStraight" xml:space="preserve">
+    <value>Das Gleis nach {0} ist das gerade</value>
+  </data>
+  <data name="LabelText" xml:space="preserve">
+    <value>Text</value>
+  </data>
+  <data name="Side" xml:space="preserve">
+    <value>Seite</value>
+  </data>
+  <data name="SideUnder" xml:space="preserve">
+    <value>Unter dem Gleis</value>
+  </data>
+  <data name="SideOver" xml:space="preserve">
+    <value>Über dem Gleis</value>
+  </data>
+  <data name="ManualRelease" xml:space="preserve">
+    <value>Bleibt besetzt, bis er von Hand freigegeben wird</value>
+  </data>
+  <data name="LineInFile" xml:space="preserve">
+    <value>Zeile {0} der Datei</value>
+  </data>
+  <data name="Delete" xml:space="preserve">
+    <value>Löschen</value>
+  </data>
+  <data name="ReferredToBy" xml:space="preserve">
+    <value>Diese Zeilen verweisen darauf:</value>
+  </data>
+  <data name="DeleteOnlyThis" xml:space="preserve">
+    <value>Nur dieses löschen</value>
+  </data>
+  <data name="DeleteWithRoutes" xml:space="preserve">
+    <value>Mit seinen Fahrstraßen löschen</value>
+  </data>
+  <data name="ReverseDirection" xml:space="preserve">
+    <value>Richtung umkehren</value>
+  </data>
+  <data name="Problems" xml:space="preserve">
+    <value>Probleme: {0}</value>
+  </data>
+  <data name="NoProblems" xml:space="preserve">
+    <value>Keine Probleme gefunden</value>
+  </data>
+  <data name="Unapplied" xml:space="preserve">
+    <value>Änderungen nicht übernommen</value>
+  </data>
+  <data name="Applied" xml:space="preserve">
+    <value>Die Änderungen sind übernommen</value>
+  </data>
+  <data name="NotAllowed" xml:space="preserve">
+    <value>Die Bearbeitung ist in den Einstellungen ausgeschaltet</value>
+  </data>
+  <data name="YardInUse" xml:space="preserve">
+    <value>Kann nicht übernommen werden, solange der Bahnhof in Betrieb ist:</value>
+  </data>
+  <data name="Faulty" xml:space="preserve">
+    <value>Der Bahnhof ließe sich mit diesen Änderungen nicht laden. Siehe Probleme.</value>
+  </data>
+  <data name="ChangedOnDisk" xml:space="preserve">
+    <value>Die Datei wurde von jemand anderem geändert, seit du sie geöffnet hast.</value>
+  </data>
+  <data name="Overwrite" xml:space="preserve">
+    <value>Überschreiben</value>
+  </data>
+  <data name="NotWritten" xml:space="preserve">
+    <value>Die Datei konnte nicht geschrieben werden. Sie ist unverändert.</value>
+  </data>
+  <data name="ObstacleRoute" xml:space="preserve">
+    <value>Fahrstraße {0} ist eingestellt</value>
+  </data>
+  <data name="ObstacleQueued" xml:space="preserve">
+    <value>Eingereihte Fahrstraßen: {0}</value>
+  </data>
+  <data name="ObstacleArea" xml:space="preserve">
+    <value>Rangierbereich {0} ist freigegeben</value>
+  </data>
+  <data name="CannotOpen" xml:space="preserve">
+    <value>Die Bahnhofsdatei kann hier nicht bearbeitet werden. Sie fehlt oder ist nicht als UTF-8 gespeichert.</value>
+  </data>
+  <data name="Unreadable" xml:space="preserve">
+    <value>Die Bahnhofsdatei hat einen Fehler, der zuerst in der Datei behoben werden muss:</value>
+  </data>
+  <data name="DiscardQuestion" xml:space="preserve">
+    <value>Alle Änderungen verwerfen?</value>
+  </data>
+  <data name="LeaveQuestion" xml:space="preserve">
+    <value>Verlassen, ohne die Änderungen zu übernehmen?</value>
+  </data>
+  <data name="Leave" xml:space="preserve">
+    <value>Verlassen</value>
+  </data>
+  <data name="TypeDefault" xml:space="preserve">
+    <value>Hauptsignal</value>
+  </data>
+  <data name="TypeHidden" xml:space="preserve">
+    <value>Verborgen</value>
+  </data>
+  <data name="TypeOutboundMain" xml:space="preserve">
+    <value>Ausfahrsignal</value>
+  </data>
+  <data name="TypeInboundMain" xml:space="preserve">
+    <value>Einfahrsignal</value>
+  </data>
+  <data name="TypeMainDwarf" xml:space="preserve">
+    <value>Hauptzwergsignal</value>
+  </data>
+  <data name="TypeShuntingDwarf" xml:space="preserve">
+    <value>Zwergsignal</value>
+  </data>
+  <data name="TypeBufferStop" xml:space="preserve">
+    <value>Prellbock</value>
+  </data>
+  <data name="TypeFictitious" xml:space="preserve">
+    <value>Informationspunkt</value>
+  </data>
+  <data name="TypeFictitiousShunting" xml:space="preserve">
+    <value>Informationspunkt, nur Rangieren</value>
+  </data>
+  <data name="RefusedNotFound" xml:space="preserve">
+    <value>Es ist nicht mehr im Bahnhof</value>
+  </data>
+  <data name="RefusedNumberTaken" xml:space="preserve">
+    <value>Die Nummer wird bereits verwendet</value>
+  </data>
+  <data name="RefusedInvalidNumber" xml:space="preserve">
+    <value>Keine verwendbare Nummer</value>
+  </data>
+  <data name="RefusedNotUnderstood" xml:space="preserve">
+    <value>Nicht verständlich</value>
+  </data>
+  <data name="RefusedAddressNeeded" xml:space="preserve">
+    <value>Benötigt eine Adresse</value>
+  </data>
+  <data name="RefusedOther" xml:space="preserve">
+    <value>Die Änderung ist nicht möglich</value>
+  </data>
+  <data name="ClosedIsStraight" xml:space="preserve">
+    <value>{0}: geschlossen ist gerade</value>
+  </data>
+  <data name="ClosedIsDiverging" xml:space="preserve">
+    <value>{0}: geschlossen ist abzweigend</value>
+  </data>
+  <data name="OnlyStraight" xml:space="preserve">
+    <value>nur für gerade gesendet</value>
+  </data>
+  <data name="OnlyDiverging" xml:space="preserve">
+    <value>nur für abzweigend gesendet</value>
+  </data>
+  <data name="ReportedOn" xml:space="preserve">
+    <value>Lage gemeldet auf {0}</value>
+  </data>
+  <data name="EndsReportedOn" xml:space="preserve">
+    <value>gerade gemeldet auf {0}, abzweigend auf {1}</value>
+  </data>
+</root>
