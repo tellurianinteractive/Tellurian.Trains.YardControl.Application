@@ -28,7 +28,7 @@ editing the same draft together, and operating the yard from the design page.
 
 ## 2. Decisions
 
-D1 and D9 are confirmed. The others are implemented as proposed, and can still be changed; those marked
+D1, D9 and D10 are confirmed. The others are implemented as proposed, and can still be changed; those marked
 **Q** depend on an open question in §12.
 
 | # | Proposed decision |
@@ -42,6 +42,7 @@ D1 and D9 are confirmed. The others are implemented as proposed, and can still b
 | D7 | Problems in the draft are **shown, not prevented**. A half-drawn yard is always inconsistent. Only a draft that cannot be read back is refused at Apply. |
 | D8 | The design view always shows the yard the normal way round, never inverted. |
 | D9 | Design mode is mainly for **changing existing stations**, so editing properties (stage 2) comes before drawing (stage 3). *Confirmed.* |
+| D10 | A row or column inserted through a diagonal **stretches it**; no track is redrawn to keep it at 45 degrees. The designer is told which routes would lose their path or get other points, before accepting (§7.2). *Confirmed.* |
 
 ---
 
@@ -199,9 +200,11 @@ Four things need care:
 - **Intermediate coordinates.** A track line names only some of the coordinates along a row; the
   rest are filled in when it is read. Moving one that is not written out means writing it out first.
 - **Left to right.** A move that would turn a link the other way round is refused.
-- **Diagonals.** A row or column inserted through a diagonal changes its slope, and a route never turns
-  more than 45 degrees from one link to the next. One inserted row can leave up to 78 of the 228 routes
-  of Munkeröd without a path, and derived routes may choose another way. See Q7.
+- **Diagonals.** A row or column inserted through a diagonal stretches it, which changes its slope. A
+  route may turn by anything less than 90 degrees, and goes on along the opposite track at a crossing
+  without points, so it normally keeps its path; no single row or column inserted in the four stations
+  takes one away. A derived route may still get other points, because another way has become the
+  shortest, as at Öxnered. The designer is told which routes are concerned before accepting.
 
 ### 7.3 Undo
 
@@ -296,7 +299,8 @@ therefore drawn in the browser, and the server is told only when an action is co
 
 ## 12. Open questions
 
-Q1 (line-by-line editing) and Q5 (existing or new stations) are answered; see D1 and D9.
+Q1 (line-by-line editing), Q5 (existing or new stations) and Q7 (diagonals when a row or column is
+inserted) are answered; see D1, D9 and D10.
 
 | # | Question | Proposed answer |
 |---|---|---|
@@ -304,7 +308,6 @@ Q1 (line-by-line editing) and Q5 (existing or new stations) are answered; see D1
 | Q3 | Who may design? | Anyone on the network, but only where `AllowDesign` is on. |
 | Q4 | Should design mode create new stations? That also means adding them to `appsettings.json`. | Yes, but after stage 3. |
 | Q6 | How many backups are kept, and where? | The latest ten, in a `Backup` folder beside the station files. |
-| Q7 | What happens to diagonals when a row or column is inserted through them? | To be decided in stage 3. Either the designer is told how many routes lose their path before accepting, or a diagonal is kept at 45 degrees by adding a level piece. |
 
 ---
 

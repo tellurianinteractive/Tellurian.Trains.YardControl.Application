@@ -1,5 +1,11 @@
 ﻿# Release Notes
 
+## Unreleased
+
+### Changes
+
+- **Steeper bends are allowed** — a route may now turn by anything less than 90 degrees, instead of at most 45, so it no longer matters how steep a diagonal is drawn. Where two tracks cross without a point, a route goes on along the opposite track, also when the crossing is drawn with a slight bend. Nothing changes for the stations that come with the application.
+
 ## Release 2.6.0
 Released 2026-12-30
 

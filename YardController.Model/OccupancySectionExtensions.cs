@@ -183,15 +183,10 @@ public static class OccupancySectionExtensions
                 foreach (var link in graph.GetLinksAt(current).Where(isUsable))
                 {
                     var next = link.FromNode.Coordinate == current ? link.ToNode.Coordinate : link.FromNode.Coordinate;
-                    if (previous is { } step && !CanRunOn(step.From, current, next)) continue;
+                    if (previous is { } step && !graph.CanRunOn(step.From, current, next, switchPoints.Contains(current))) continue;
                     queue.Enqueue(((current, next), previous), (distance + DistanceBetween(current, next), next, current));
                 }
             }
-
-            bool CanRunOn(GridCoordinate previous, GridCoordinate current, GridCoordinate next) =>
-                graph.GetNode(current)?.Degree == 4 && !switchPoints.Contains(current)
-                    ? TrackGraphExtensions.RunsStraightOn(previous, current, next)
-                    : !TrackGraphExtensions.TurnsTooSharply(previous, current, next);
 
             IReadOnlyList<TrackLink> LinksTo((GridCoordinate From, GridCoordinate To) last)
             {

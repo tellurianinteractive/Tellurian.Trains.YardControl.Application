@@ -109,6 +109,10 @@ public static class TrackGraphExtensions
             return new GridCoordinate(point.SwitchPoint.Row, point.SwitchPoint.Column + offset);
         }
 
+        // Both arms leave the switch on the same side, so the track leading up to it is neither.
+        var arms = connectedCoords.Where(IsOnTheSideOfTheExplicitEnd).ToList();
+        if (arms.Count > 0) connectedCoords = arms;
+
         if (connectedCoords.Count == 1)
             return connectedCoords[0];
 
@@ -118,6 +122,10 @@ public static class TrackGraphExtensions
             .OrderBy(c => Math.Abs(c.Row - point.SwitchPoint.Row)) // Prefer horizontal
             .ThenBy(c => isForward ? -c.Column : c.Column) // Forward prefers right (desc), Backward prefers left (asc)
             .First();
+
+        bool IsOnTheSideOfTheExplicitEnd(GridCoordinate end) =>
+            (end.Row - point.SwitchPoint.Row) * (point.ExplicitEnd.Row - point.SwitchPoint.Row)
+            + (end.Column - point.SwitchPoint.Column) * (point.ExplicitEnd.Column - point.SwitchPoint.Column) > 0;
     }
 
     /// <summary>
@@ -125,7 +133,7 @@ public static class TrackGraphExtensions
     /// weighted by Euclidean distance, respecting point (turnout) constraints.
     /// At a point's switch coordinate, the path cannot cross from the straight arm
     /// to the diverging arm or vice versa - it must go through the common rail.
-    /// Nowhere does it turn more than 45 degrees, and at a plain crossing it goes straight through.
+    /// Nowhere does it turn 90 degrees or more, and at a plain crossing it goes straight through.
     /// When routePoints are provided, the path is forced through the specified arm
     /// (straight or diverging) at each constrained point.
     /// Uses edge-based state (current, previous) to track entry direction.
@@ -171,10 +179,8 @@ public static class TrackGraphExtensions
 
             if (state.hasParent)
             {
-                var isPlainCrossing = graph.GetNode(state.current)?.Degree == 4 && !constraintsWithOwner.ContainsKey(state.current);
-                neighbors = isPlainCrossing
-                    ? neighbors.Where(n => RunsStraightOn(state.previous, state.current, n))
-                    : neighbors.Where(n => !TurnsTooSharply(state.previous, state.current, n));
+                var hasPoint = constraintsWithOwner.ContainsKey(state.current);
+                neighbors = neighbors.Where(n => graph.CanRunOn(state.previous, state.current, n, hasPoint));
             }
 
             // Apply point constraints: prevent crossing between arms at switch points
@@ -227,28 +233,35 @@ public static class TrackGraphExtensions
     }
 
     /// <summary>
-    /// Whether going on from one coordinate to the next does not turn at all. Two tracks crossing
-    /// with no point are a plain crossing, which only leads straight through; with a point they are
-    /// a single or double slip.
+    /// Whether a train can go on from one coordinate to the next without reversing. Two tracks
+    /// crossing with no point are a plain crossing, which only leads straight through; with a point
+    /// they are a single or double slip, and the point decides.
     /// </summary>
-    internal static bool RunsStraightOn(GridCoordinate previous, GridCoordinate current, GridCoordinate next)
+    internal static bool CanRunOn(this TrackGraph graph, GridCoordinate previous, GridCoordinate current, GridCoordinate next, bool hasPoint) =>
+        !TurnsTooSharply(previous, current, next)
+        && (hasPoint || graph.GetNode(current)?.Degree != 4 || graph.IsOppositeTrack(previous, current, next));
+
+    /// <summary>
+    /// Whether two of the four tracks at a crossing lie opposite each other, with one of the others
+    /// on either side. They need not be in line: a crossing may be drawn with a slight bend.
+    /// </summary>
+    private static bool IsOppositeTrack(this TrackGraph graph, GridCoordinate previous, GridCoordinate crossing, GridCoordinate next)
     {
-        var (rowsIn, columnsIn) = (current.Row - previous.Row, current.Column - previous.Column);
-        var (rowsOut, columnsOut) = (next.Row - current.Row, next.Column - current.Column);
-        return rowsIn * columnsOut == columnsIn * rowsOut && rowsIn * rowsOut + columnsIn * columnsOut > 0;
+        var tracksInTurn = graph.GetAdjacentCoordinates(crossing)
+            .OrderBy(end => Math.Atan2(end.Row - crossing.Row, end.Column - crossing.Column))
+            .ToList();
+        return Math.Abs(tracksInTurn.IndexOf(previous) - tracksInTurn.IndexOf(next)) == 2;
     }
 
     /// <summary>
-    /// Whether going on from one coordinate to the next turns more than 45 degrees, which no train
-    /// can. Compared as squares to stay in whole numbers, so that exactly 45 degrees is allowed.
+    /// Whether going on from one coordinate to the next turns 90 degrees or more, which no train
+    /// can. The diagram is not to scale, so how steep a lesser turn is drawn says nothing.
     /// </summary>
-    internal static bool TurnsTooSharply(GridCoordinate previous, GridCoordinate current, GridCoordinate next)
+    private static bool TurnsTooSharply(GridCoordinate previous, GridCoordinate current, GridCoordinate next)
     {
         var (rowsIn, columnsIn) = (current.Row - previous.Row, current.Column - previous.Column);
         var (rowsOut, columnsOut) = (next.Row - current.Row, next.Column - current.Column);
-        long ahead = rowsIn * rowsOut + columnsIn * columnsOut;
-        long squaredLengths = (long)(rowsIn * rowsIn + columnsIn * columnsIn) * (rowsOut * rowsOut + columnsOut * columnsOut);
-        return ahead <= 0 || 2 * ahead * ahead < squaredLengths;
+        return rowsIn * rowsOut + columnsIn * columnsOut <= 0;
     }
 
     /// <summary>
