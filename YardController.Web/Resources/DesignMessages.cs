@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Resources;
 using System.Runtime.CompilerServices;
 using Tellurian.Trains.YardController.Model;
+using YardController.Web.Components.Design;
 using YardController.Web.Services;
 
 namespace YardController.Web.Resources;
@@ -74,18 +75,34 @@ internal static class DesignMessages
     internal static string OnlyDiverging => Text();
     internal static string ReportedOn => Text();
     internal static string EndsReportedOn => Text();
+    internal static string HintTrackStart => Text();
+    internal static string HintTrackNext => Text();
+    internal static string HintPoint => Text();
+    internal static string HintSignal => Text();
+    internal static string HintLabelStart => Text();
+    internal static string HintLabelEnd => Text();
+    internal static string HintMoveFrom => Text();
+    internal static string HintMoveTo => Text();
+    internal static string Finish => Text();
+    internal static string NewLabel => Text();
+    internal static string Move => Text();
+    internal static string DeleteLink => Text();
+    internal static string DeleteRun => Text();
+    internal static string InsertColumn => Text();
+    internal static string InsertRow => Text();
+    internal static string DeleteColumn => Text();
+    internal static string DeleteRow => Text();
+    internal static string RoutesAffected => Text();
+    internal static string RoutesLost => Text();
+    internal static string RoutesRerouted => Text();
+    internal static string DoAnyway => Text();
+    internal static string LostExit => Text();
+
+    internal static string ToolName(DesignTool tool) => Text($"Tool{tool}");
 
     internal static string TypeName(SignalType type) => Text($"Type{type}");
 
-    internal static string Refusal(StationEditRefusal refusal) => Text(refusal switch
-    {
-        StationEditRefusal.NotFound => "RefusedNotFound",
-        StationEditRefusal.NumberTaken => "RefusedNumberTaken",
-        StationEditRefusal.InvalidNumber => "RefusedInvalidNumber",
-        StationEditRefusal.NotUnderstood => "RefusedNotUnderstood",
-        StationEditRefusal.AddressNeeded => "RefusedAddressNeeded",
-        _ => "RefusedOther"
-    });
+    internal static string Refusal(StationEditRefusal refusal) => Text($"Refused{refusal}");
 
     internal static string Outcome(StationApplyOutcome outcome) => outcome switch
     {

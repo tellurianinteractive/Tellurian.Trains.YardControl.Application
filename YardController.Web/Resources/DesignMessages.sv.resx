@@ -270,9 +270,6 @@
   <data name="RefusedAddressNeeded" xml:space="preserve">
     <value>Kräver en adress</value>
   </data>
-  <data name="RefusedOther" xml:space="preserve">
-    <value>Ändringen kan inte göras</value>
-  </data>
   <data name="ClosedIsStraight" xml:space="preserve">
     <value>{0}: stängd är rakt</value>
   </data>
@@ -290,5 +287,107 @@
   </data>
   <data name="EndsReportedOn" xml:space="preserve">
     <value>rakt rapporteras på {0}, avvikande på {1}</value>
+  </data>
+  <data name="ToolSelect" xml:space="preserve">
+    <value>Markera</value>
+  </data>
+  <data name="ToolTrack" xml:space="preserve">
+    <value>Spår</value>
+  </data>
+  <data name="ToolPoint" xml:space="preserve">
+    <value>Växel</value>
+  </data>
+  <data name="ToolSignal" xml:space="preserve">
+    <value>Signal</value>
+  </data>
+  <data name="ToolLabel" xml:space="preserve">
+    <value>Text</value>
+  </data>
+  <data name="ToolMove" xml:space="preserve">
+    <value>Flytta</value>
+  </data>
+  <data name="HintTrackStart" xml:space="preserve">
+    <value>Klicka där spåret börjar.</value>
+  </data>
+  <data name="HintTrackNext" xml:space="preserve">
+    <value>Klicka vid varje böj och där spåret ska anslutas till andra spår. Klicka på sista platsen igen, eller tryck Esc, för att avsluta.</value>
+  </data>
+  <data name="HintPoint" xml:space="preserve">
+    <value>Klicka där tre spår möts.</value>
+  </data>
+  <data name="HintSignal" xml:space="preserve">
+    <value>Klicka på en plats på ett spår.</value>
+  </data>
+  <data name="HintLabelStart" xml:space="preserve">
+    <value>Klicka där texten börjar.</value>
+  </data>
+  <data name="HintLabelEnd" xml:space="preserve">
+    <value>Klicka där texten slutar.</value>
+  </data>
+  <data name="HintMoveFrom" xml:space="preserve">
+    <value>Klicka på platsen som ska flyttas. Allt som finns där följer med.</value>
+  </data>
+  <data name="HintMoveTo" xml:space="preserve">
+    <value>Klicka dit det ska flyttas, eller tryck Esc för att låta bli.</value>
+  </data>
+  <data name="Finish" xml:space="preserve">
+    <value>Avsluta</value>
+  </data>
+  <data name="NewLabel" xml:space="preserve">
+    <value>Text</value>
+  </data>
+  <data name="Move" xml:space="preserve">
+    <value>Flytta</value>
+  </data>
+  <data name="DeleteLink" xml:space="preserve">
+    <value>Ta bort denna spårbit</value>
+  </data>
+  <data name="DeleteRun" xml:space="preserve">
+    <value>Ta bort spåret till nästa förgrening eller signal</value>
+  </data>
+  <data name="InsertColumn" xml:space="preserve">
+    <value>Infoga en kolumn före {0}</value>
+  </data>
+  <data name="InsertRow" xml:space="preserve">
+    <value>Infoga en rad ovanför {0}</value>
+  </data>
+  <data name="DeleteColumn" xml:space="preserve">
+    <value>Ta bort kolumn {0}</value>
+  </data>
+  <data name="DeleteRow" xml:space="preserve">
+    <value>Ta bort rad {0}</value>
+  </data>
+  <data name="RoutesAffected" xml:space="preserve">
+    <value>Detta påverkar vägar:</value>
+  </data>
+  <data name="RoutesLost" xml:space="preserve">
+    <value>Förlorar sin väg: {0}</value>
+  </data>
+  <data name="RoutesRerouted" xml:space="preserve">
+    <value>Får andra växlar: {0}</value>
+  </data>
+  <data name="DoAnyway" xml:space="preserve">
+    <value>Gör det ändå</value>
+  </data>
+  <data name="LostExit" xml:space="preserve">
+    <value>Spår som lämnade stationen slutar nu inne på den. Endast spår vid kolumn 0 och sista kolumnen lämnar den.</value>
+  </data>
+  <data name="RefusedNoTrack" xml:space="preserve">
+    <value>Det finns inget spår där</value>
+  </data>
+  <data name="RefusedNoJunction" xml:space="preserve">
+    <value>En växel kräver tre spår som möts, två av dem på ena sidan</value>
+  </data>
+  <data name="RefusedCoordinateOccupied" xml:space="preserve">
+    <value>Där finns redan något</value>
+  </data>
+  <data name="RefusedRunsBackwards" xml:space="preserve">
+    <value>Spåret skulle gå från höger till vänster</value>
+  </data>
+  <data name="RefusedRunsOverOtherTrack" xml:space="preserve">
+    <value>Det skulle gå över andra spår</value>
+  </data>
+  <data name="RefusedRowOrColumnInUse" xml:space="preserve">
+    <value>Där finns mer än spår som går rakt igenom</value>
   </data>
 </root>

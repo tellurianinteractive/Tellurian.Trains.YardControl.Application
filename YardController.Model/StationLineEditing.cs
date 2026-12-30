@@ -127,6 +127,52 @@ internal static partial class StationLineEditing
         return stops.Select(stop => map(stop.Coordinate)).Distinct().Count() < 2 && stops.Count > 1 ? null : text.ToString();
     }
 
+    /// <summary>Writes a coordinate in between two neighbours, wherever the line runs straight from one to the other.</summary>
+    public static string WithStopBetween(string line, GridCoordinate from, GridCoordinate to, GridCoordinate between)
+    {
+        var stops = TrackLine.Parse(line).Stops;
+        for (var i = stops.Count - 1; i > 0; i--)
+        {
+            if (!IsLink(stops[i - 1].Coordinate, stops[i].Coordinate, from, to)) continue;
+            var dash = DashBetween(line, stops[i - 1], stops[i]);
+            line = $"{line[..dash]}-{between}{line[dash..]}";
+        }
+        return line;
+    }
+
+    /// <summary>
+    /// Takes a link out of a track line, which leaves the track before it and the track after it,
+    /// or only one of them, or nothing. Track in parentheses stays in parentheses.
+    /// </summary>
+    public static IReadOnlyList<string> WithoutLink(string line, GridCoordinate from, GridCoordinate to)
+    {
+        var stops = TrackLine.Parse(line).Stops;
+        for (var i = 1; i < stops.Count; i++)
+        {
+            var (first, second) = (stops[i - 1], stops[i]);
+            var run = TrackLine.Run(first.Coordinate, second.Coordinate);
+            var at = run.Zip(run.Skip(1)).ToList().FindIndex(link => IsLink(link.First, link.Second, from, to));
+            if (at < 0) continue;
+
+            var isInParentheses = first.ParenthesisGroup > 0 && first.ParenthesisGroup == second.ParenthesisGroup;
+            var dash = DashBetween(line, first, second);
+            var ending = line.EndsWith('\r') ? "\r" : "";
+            var before = $"{line[..dash]}{(at > 0 ? $"-{run[at]}" : "")}{(isInParentheses ? ")" : "")}{ending}";
+            var after = $"{(isInParentheses ? "(" : "")}{(at + 1 < run.Count - 1 ? $"{run[at + 1]}-" : "")}{line[(dash + 1)..]}";
+            // The part after may hold the link once more, where the line runs over it twice.
+            return [.. WithTrack(before), .. WithTrack(after).SelectMany(part => WithoutLink(part, from, to))];
+        }
+        return [line];
+
+        static IEnumerable<string> WithTrack(string part) => TrackLine.Parse(part).Links.Any() ? [part] : [];
+    }
+
+    private static bool IsLink(GridCoordinate first, GridCoordinate second, GridCoordinate from, GridCoordinate to) =>
+        (first == from && second == to) || (first == to && second == from);
+
+    private static int DashBetween(string line, TrackLine.Stop first, TrackLine.Stop second) =>
+        line.IndexOf('-', first.Start + first.Length, second.Start - first.Start - first.Length);
+
     /// <summary>The numbers of the points a line declares.</summary>
     public static IEnumerable<int> DeclaredPoints(string section, string line)
     {

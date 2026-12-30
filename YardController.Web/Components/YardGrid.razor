@@ -1,17 +1,17 @@
 <g id="grid" stroke="@EbicosColours.GridLine" stroke-width="0.5">
-    @for (int col = 0; col <= Geometry.Topology.MaxColumn; col++)
+    @for (int col = 0; col <= Geometry.LastColumn; col++)
     {
         var x = col * Geometry.CellSize;
         <line x1="@x" y1="0" x2="@x" y2="@Geometry.Height" />
     }
-    @for (int row = 0; row <= Geometry.Topology.MaxRow + 1; row++)
+    @for (int row = 0; row <= Geometry.LastRow + 1; row++)
     {
         var y = row * Geometry.CellSize;
         <line x1="0" y1="@y" x2="@Geometry.Width" y2="@y" />
     }
 </g>
 <g id="grid-labels">
-    @for (int col = 0; col <= Geometry.Topology.MaxColumn; col++)
+    @for (int col = 0; col <= Geometry.LastColumn; col++)
     {
         @((MarkupString)$"""
             <text x="{col * Geometry.CellSize}" y="{GridLabelFontSize}"
@@ -19,7 +19,7 @@
                   fill="{EbicosColours.GridLabel}" text-anchor="middle" dominant-baseline="central">{col}</text>
             """)
     }
-    @for (int row = 0; row <= Geometry.Topology.MaxRow; row++)
+    @for (int row = 0; row <= Geometry.LastRow; row++)
     {
         @((MarkupString)$"""
             <text x="{GridLabelFontSize}" y="{row * Geometry.CellSize}"

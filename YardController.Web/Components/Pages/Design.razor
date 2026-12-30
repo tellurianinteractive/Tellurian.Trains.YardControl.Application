@@ -18,7 +18,13 @@
     <div class="design">
         <header>
             <h1>@DesignMessages.With(DesignMessages.Title, _station)</h1>
-            <button @onclick="Undo" disabled="@(!Session.CanUndo)">@DesignMessages.Undo</button>
+            <div class="tools" role="toolbar">
+                @foreach (var tool in Enum.GetValues<DesignTool>())
+                {
+                    <button class="@(tool == _tool ? "chosen" : "")" aria-pressed="@(tool == _tool ? "true" : "false")" @onclick="() => Choose(tool)">@DesignMessages.ToolName(tool)</button>
+                }
+            </div>
+            <button @onclick="Undo" disabled="@(!Session.CanUndo && _corners.Count == 0)">@DesignMessages.Undo</button>
             <button @onclick="Redo" disabled="@(!Session.CanRedo)">@DesignMessages.Redo</button>
             <button class="primary" @onclick="() => ApplyAsync(false)" disabled="@(!Session.HasChanges || _isApplying)">@DesignMessages.Apply</button>
             <button @onclick="() => _question = Question.Discard" disabled="@(!Session.HasChanges)">@DesignMessages.Discard</button>
@@ -48,9 +54,29 @@
             </div>
         }
 
+        @if (Hint is { } hint)
+        {
+            <div class="message hint">
+                @hint
+                @if (_tool == DesignTool.Track && _corners.Count > 1)
+                {
+                    <button @onclick="FinishDrawing">@DesignMessages.Finish</button>
+                }
+            </div>
+        }
+        @if (_refusal is { } refusal)
+        {
+            <div class="message bad" role="alert">@DesignMessages.Refusal(refusal) <button @onclick="() => _refusal = null" aria-label="@DesignMessages.Cancel">×</button></div>
+        }
+        @if (Session.HasLostExit)
+        {
+            <div class="message warning" role="status">@DesignMessages.LostExit</div>
+        }
+
         <main>
             <div class="diagram" tabindex="0" @onkeydown="OnKey" @onclick="() => Select(null)">
-                <DesignView Session="Session" Pointer="@_pointer" Marked="@_marked" OnPick="OnPick" />
+                <DesignView Session="Session" Pointer="@_pointer" Marked="@_marked" OnPick="OnPick"
+                            IsDrawing="@IsDrawing" Corners="@_corners" OnPlace="Place" />
             </div>
             <DesignProperties Session="Session" OnChanged="OnChanged" />
         </main>
@@ -80,21 +106,36 @@
     {
         <div class="backdrop" @onclick="CloseMenu" @oncontextmenu="CloseMenu" @oncontextmenu:preventDefault="true"></div>
         <div class="menu" role="menu" style="left: min(@(YardGeometry.F(menu.X))px, calc(100vw - 260px)); top: min(@(YardGeometry.F(menu.Y))px, calc(100vh - 240px));">
-            @if (menu.Items.Count > 1)
+            @if (menu.Empty is { } place)
+            {
+                <button role="menuitem" @onclick="() => AskToInsertColumn(place.Column)">@DesignMessages.With(DesignMessages.InsertColumn, place.Column)</button>
+                <button role="menuitem" @onclick="() => AskToInsertRow(place.Row)">@DesignMessages.With(DesignMessages.InsertRow, place.Row)</button>
+                <button role="menuitem" disabled="@(Session.RefusalToDeleteColumn(place.Column) is not null)" @onclick="() => Do(() => Session.DeleteColumn(place.Column))">@DesignMessages.With(DesignMessages.DeleteColumn, place.Column)</button>
+                <button role="menuitem" disabled="@(Session.RefusalToDeleteRow(place.Row) is not null)" @onclick="() => Do(() => Session.DeleteRow(place.Row))">@DesignMessages.With(DesignMessages.DeleteRow, place.Row)</button>
+            }
+            else if (menu.Items.Count > 1 || menu.Track is not null)
             {
                 @foreach (var item in menu.Items)
                 {
                     <button role="menuitem" @onclick="() => ChooseFrom(menu, item)">@Session.NameOf(item)</button>
                 }
+                @if (menu.Track is { } track)
+                {
+                    <button role="menuitem" class="danger" @onclick="() => Do(() => Session.RemoveTrack(track))">@DesignMessages.DeleteLink</button>
+                    <button role="menuitem" class="danger" @onclick="() => Do(() => Session.RemoveTrackRun(track))">@DesignMessages.DeleteRun</button>
+                }
             }
-            else
+            else if (menu.Items is [var item])
             {
-                var item = menu.Items[0];
                 <strong>@Session.NameOf(item)</strong>
                 <button role="menuitem" @onclick="() => Select(item)">@DesignMessages.Properties</button>
                 @if (item is SignalItem or PointItem)
                 {
                     <button role="menuitem" @onclick="() => Reverse(item)">@DesignMessages.ReverseDirection</button>
+                }
+                @if (item is SignalItem or LabelItem)
+                {
+                    <button role="menuitem" @onclick="() => StartMoving(item)">@DesignMessages.Move</button>
                 }
                 @if (item is not StretchItem)
                 {
@@ -117,6 +158,18 @@
                 case Question.Leave:
                     <p>@DesignMessages.LeaveQuestion</p>
                     <button class="danger" @onclick="LeaveAnyway">@DesignMessages.Leave</button>
+                    break;
+                case Question.Insert when _effects is { } effects:
+                    <p>@DesignMessages.RoutesAffected</p>
+                    @if (effects.Lost.Count > 0)
+                    {
+                        <p class="routes">@DesignMessages.With(DesignMessages.RoutesLost, string.Join(", ", effects.Lost))</p>
+                    }
+                    @if (effects.Rerouted.Count > 0)
+                    {
+                        <p class="routes">@DesignMessages.With(DesignMessages.RoutesRerouted, string.Join(", ", effects.Rerouted))</p>
+                    }
+                    <button class="danger" @onclick="() => Do(_insert)">@DesignMessages.DoAnyway</button>
                     break;
                 case Question.Delete when _toDelete is { } item:
                     <p><strong>@Session.NameOf(item)</strong></p>
@@ -155,7 +208,7 @@ else if (_isOpened)
 }
 
 @code {
-    private enum Question { None, Discard, Leave, Delete }
+    private enum Question { None, Discard, Leave, Delete, Insert }
 
     private readonly CoordinatePointer _pointer = new();
     private string _station = "";
@@ -165,6 +218,12 @@ else if (_isOpened)
     private string? _leavingFor;
     private Question _question;
     private DesignItem? _toDelete;
+    private DesignTool _tool;
+    private DesignItem? _toMove;
+    private StationEditRefusal? _refusal;
+    private RouteEffects? _effects;
+    private Func<StationEditRefusal?> _insert = () => null;
+    private IReadOnlyList<GridCoordinate> _corners = [];
     private DesignPick? _menu;
     private GridCoordinate? _marked;
     private StationApplyOutcome? _outcome;
@@ -187,14 +246,121 @@ else if (_isOpened)
         _isOpened = true;
     }
 
+    private bool IsDrawing => _tool != DesignTool.Select || _toMove is not null;
+
+    /// <summary>What a click will do next.</summary>
+    private string? Hint => _toMove is not null ? DesignMessages.HintMoveTo : _tool switch
+    {
+        DesignTool.Track => _corners.Count == 0 ? DesignMessages.HintTrackStart : DesignMessages.HintTrackNext,
+        DesignTool.Point => DesignMessages.HintPoint,
+        DesignTool.Signal => DesignMessages.HintSignal,
+        DesignTool.Label => _corners.Count == 0 ? DesignMessages.HintLabelStart : DesignMessages.HintLabelEnd,
+        DesignTool.Move => _corners.Count == 0 ? DesignMessages.HintMoveFrom : DesignMessages.HintMoveTo,
+        _ => null
+    };
+
+    private void Choose(DesignTool tool)
+    {
+        FinishDrawing();
+        _tool = tool;
+    }
+
+    /// <summary>A click on a place, which means what the chosen tool makes of it.</summary>
+    private void Place(GridCoordinate place)
+    {
+        if (_toMove is { } item)
+        {
+            _toMove = null;
+            Do(() => Session.Move(item, place));
+            return;
+        }
+
+        switch (_tool)
+        {
+            case DesignTool.Select:
+                Select(null);
+                break;
+            case DesignTool.Track when _corners.Count > 0 && _corners[^1] == place:
+                FinishDrawing();
+                break;
+            case DesignTool.Track:
+                _corners = [.. _corners, place];
+                break;
+            case DesignTool.Point:
+                Do(() => Session.PlacePoint(place));
+                break;
+            case DesignTool.Signal:
+                Do(() => Session.PlaceSignal(place));
+                break;
+            case DesignTool.Label or DesignTool.Move when _corners.Count == 0:
+                _refusal = _tool == DesignTool.Move && !Session.IsAnythingAt(place) ? StationEditRefusal.NotFound : null;
+                if (_refusal is null) _corners = [place];
+                break;
+            case DesignTool.Label:
+                var start = _corners[0];
+                _corners = [];
+                Do(() => Session.PlaceLabel(start, place, DesignMessages.NewLabel));
+                break;
+            case DesignTool.Move:
+                var from = _corners[0];
+                _corners = [];
+                Do(() => Session.Move(from, place));
+                break;
+        }
+    }
+
+    /// <summary>Keeps track drawn so far, and leaves anything else that was only begun.</summary>
+    private void FinishDrawing()
+    {
+        var corners = _corners;
+        _corners = [];
+        _toMove = null;
+        if (_tool == DesignTool.Track && corners.Count > 1) Do(() => Session.DrawTrack(corners));
+    }
+
+    private void StartMoving(DesignItem item)
+    {
+        _menu = null;
+        _toMove = item;
+    }
+
+    private void Do(Func<StationEditRefusal?> change)
+    {
+        _menu = null;
+        _question = Question.None;
+        OnChanged();
+        _refusal = change();
+    }
+
+    private void AskToInsertColumn(int column) => AskToInsert(Session.EffectsOfInsertingColumn(column), () => Session.InsertColumn(column));
+
+    private void AskToInsertRow(int row) => AskToInsert(Session.EffectsOfInsertingRow(row), () => Session.InsertRow(row));
+
+    private void AskToInsert(RouteEffects effects, Func<StationEditRefusal?> insert)
+    {
+        _menu = null;
+        if (effects.IsNone)
+        {
+            Do(insert);
+            return;
+        }
+        (_effects, _insert, _question) = (effects, insert, Question.Insert);
+    }
+
     private void OnChanged()
     {
+        _refusal = null;
         _outcome = null;
         _marked = null;
     }
 
     private void Undo()
     {
+        if (_corners.Count > 0)
+        {
+            _corners = [.. _corners.SkipLast(1)];
+            return;
+        }
         Session.Undo();
         OnChanged();
     }
@@ -207,15 +373,15 @@ else if (_isOpened)
 
     private void OnPick(DesignPick pick)
     {
-        if (pick.Items.Count == 0)
-        {
-            Select(null);
-        }
-        else if (pick.WantsMenu || (pick.Items.Count > 1 && pick.Items[0] is StretchItem))
+        if (pick.WantsMenu || pick.Items is [StretchItem, _, ..])
         {
             // Which of the stretches over a track is meant cannot be guessed, so a click asks too.
-            Session.Select(pick.Items[0]);
+            Session.Select(pick.Items.Count > 0 ? pick.Items[0] : null);
             _menu = pick;
+        }
+        else if (pick.Items.Count == 0)
+        {
+            Select(null);
         }
         else
         {
@@ -226,7 +392,7 @@ else if (_isOpened)
     private void ChooseFrom(DesignPick menu, DesignItem item)
     {
         Session.Select(item);
-        _menu = menu.WantsMenu ? menu with { Items = [item] } : null;
+        _menu = menu.WantsMenu ? menu with { Items = [item], Track = null } : null;
     }
 
     private void Select(DesignItem? item)
@@ -282,7 +448,11 @@ else if (_isOpened)
             case "Z" when isCommand:
                 Undo();
                 break;
+            case "ESCAPE" when _corners.Count > 0 || _toMove is not null:
+                FinishDrawing();
+                break;
             case "ESCAPE":
+                _tool = DesignTool.Select;
                 Select(null);
                 break;
             case "DELETE" when Session.Selected is { } item and not StretchItem:
@@ -293,6 +463,7 @@ else if (_isOpened)
 
     private async Task ApplyAsync(bool overwrite)
     {
+        FinishDrawing();
         _isApplying = true;
         try
         {
@@ -308,6 +479,8 @@ else if (_isOpened)
     private async Task DiscardAsync()
     {
         _question = Question.None;
+        _corners = [];
+        _toMove = null;
         OnChanged();
         await Session.OpenAsync(_station);
     }

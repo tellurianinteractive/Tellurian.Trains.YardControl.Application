@@ -220,6 +220,7 @@ public partial class UnifiedStationParser
         }
 
         ValidateNumbers(points, signalDefinitions);
+        ValidateOnTrack(graph, pointDefinitions, signalDefinitions);
         ValidateBufferStops(graph, signalDefinitions);
         ValidatePlatforms(graph, platforms);
 
@@ -789,6 +790,22 @@ public partial class UnifiedStationParser
 
 
     #region Signal Parsing
+
+    /// <summary>A point or signal away from the tracks is what is left when the track under it is taken away.</summary>
+    private void ValidateOnTrack(TrackGraph graph, List<PointDefinition> pointDefinitions, List<SignalDefinition> signalDefinitions)
+    {
+        foreach (var point in pointDefinitions)
+        {
+            ReadingLog?.GoTo(point);
+            if (graph.GetNode(point.SwitchPoint) is null) LogPointNotOnTrack(point.Label, point.SwitchPoint);
+            else if (graph.GetNode(point.ExplicitEnd) is null) LogPointWithoutArm(point.Label, point.SwitchPoint, point.ExplicitEnd);
+        }
+        foreach (var signal in signalDefinitions.Where(signal => !signal.Type.IsBufferStop && graph.GetNode(signal.Coordinate) is null))
+        {
+            ReadingLog?.GoTo(signal);
+            LogSignalNotOnTrack(signal.Name, signal.Coordinate);
+        }
+    }
 
     /// <summary>
     /// Points with addresses, and signals, are looked up by number once the station is loaded, so
@@ -1465,6 +1482,15 @@ public partial class UnifiedStationParser
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Route {From}-{To} is left out, since none of its parts sets any point")]
     private partial void LogCompositeRouteWithoutParts(int from, int to);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Point {Point} at {Coordinate} is not on any track")]
+    private partial void LogPointNotOnTrack(string point, GridCoordinate coordinate);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Point {Point} at {Coordinate} leads to {End}, where there is no track")]
+    private partial void LogPointWithoutArm(string point, GridCoordinate coordinate, GridCoordinate end);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Signal '{Signal}' at {Coordinate} is not on any track")]
+    private partial void LogSignalNotOnTrack(string signal, GridCoordinate coordinate);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Point {Point} is declared more than once")]
     private partial void LogDuplicatePointNumber(int point);

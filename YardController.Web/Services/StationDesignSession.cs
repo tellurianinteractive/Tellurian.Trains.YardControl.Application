@@ -11,7 +11,7 @@ namespace YardController.Web.Services;
 /// The draft of a station being changed in one browser page. Every change is read back before it
 /// is kept, and one that cannot be read, or that loses the object it was made to, is refused.
 /// </summary>
-public sealed class StationDesignSession(IStationFileStore store)
+public sealed partial class StationDesignSession(IStationFileStore store)
 {
     private StationDocumentHistory? _history;
     private StationDocument? _checkedDocument;
@@ -66,18 +66,29 @@ public sealed class StationDesignSession(IStationFileStore store)
         if (_history is null) return StationApplyOutcome.NotWritten;
         var applied = Document.Text;
         var outcome = await store.ApplyAsync(StationName, _history.SavedText, applied, overwrite, cancellationToken);
-        if (outcome == StationApplyOutcome.Applied) _history.MarkSaved(applied);
+        if (outcome != StationApplyOutcome.Applied) return outcome;
+
+        _history.MarkSaved(applied);
+        // Loading a station without detection stretches adds them to its file, which is then what
+        // the draft goes on from.
+        if (await store.ReadAsync(StationName, cancellationToken) is { } loaded && loaded != applied && Document.Text == applied)
+        {
+            _history.Change(new StationDocument(loaded));
+            _history.MarkSaved(loaded);
+        }
         return outcome;
     }
 
     public void Undo()
     {
+        HasLostExit = false;
         _history?.Undo();
         KeepSelectionIfFound();
     }
 
     public void Redo()
     {
+        HasLostExit = false;
         _history?.Redo();
         KeepSelectionIfFound();
     }
@@ -127,10 +138,14 @@ public sealed class StationDesignSession(IStationFileStore store)
     public IReadOnlyList<DesignItem> StretchesOver(TrackLink link) =>
         [.. StretchTracks.Where(track => track.Value.Links.Contains(link)).OrderBy(track => track.Value.Links.Count).ThenBy(track => track.Key).Select(track => new StretchItem(track.Key))];
 
-    public StationEditRefusal? ChangeSignal(string name, Func<SignalDefinition, SignalDefinition> change) =>
-        FindSignal(name) is { } signal && change(signal) is var changed
-            ? Change(new SignalItem(name), document => document.Replace(signal, changed, HardwareOf(name)), ReadsAs(new SignalItem(name), changed))
-            : StationEditRefusal.NotFound;
+    public StationEditRefusal? ChangeSignal(string name, Func<SignalDefinition, SignalDefinition> change)
+    {
+        if (FindSignal(name) is not { } signal) return StationEditRefusal.NotFound;
+        var changed = change(signal);
+        var refusal = Change(new SignalItem(name), document => document.Replace(signal, changed, HardwareOf(name)), ReadsAs(new SignalItem(name), changed));
+        if (refusal is null && !changed.Type.IsBufferStop) (_placedType, _placedDrivesRight) = (changed.Type, changed.DrivesRight);
+        return refusal;
+    }
 
     /// <summary>Sets both addresses of a signal. A feedback address only means something beside an address to command.</summary>
     public StationEditRefusal? ChangeSignalAddresses(string name, string address, string feedbackAddress)
@@ -262,16 +277,22 @@ public sealed class StationDesignSession(IStationFileStore store)
     /// Makes a change and selects the item it leaves. It is refused where the station cannot be
     /// read afterwards, where the item is lost, or where it did not turn out as asked.
     /// </summary>
-    private StationEditRefusal? Change(DesignItem? selected, Func<StationDocument, StationDocument> edit, Func<StationReading, bool>? isAsAsked = null)
+    private StationEditRefusal? Change(DesignItem? selected, Func<StationDocument, StationDocument> edit, Func<StationReading, bool>? isAsAsked = null) =>
+        ChangeAndFind(_ => selected, edit, isAsAsked);
+
+    /// <param name="select">Names the item left by the change, where that is only known once it is made.</param>
+    private StationEditRefusal? ChangeAndFind(Func<StationReading, DesignItem?> select, Func<StationDocument, StationDocument> edit, Func<StationReading, bool>? isAsAsked = null)
     {
         var edited = edit(Document);
         if (edited.Text == Document.Text) return null;
 
         var reading = edited.Reading;
+        var selected = reading.Data is null ? null : select(reading);
         if (reading.Data is null
             || (selected is not null && Find(selected, reading) is null)
             || isAsAsked?.Invoke(reading) == false) return StationEditRefusal.NotUnderstood;
 
+        HasLostExit = Document.LosesExitIn(edited);
         _history!.Change(edited);
         Selected = selected;
         return null;

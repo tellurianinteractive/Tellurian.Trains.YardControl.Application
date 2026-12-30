@@ -1,3 +1,4 @@
+using Tellurian.Trains.YardController.Model;
 using YardController.Web.Services;
 
 namespace YardController.Web.Components.Design;
@@ -7,4 +8,6 @@ namespace YardController.Web.Components.Design;
 /// <param name="X">Where in the window, for a menu to open.</param>
 /// <param name="Y">Where in the window, for a menu to open.</param>
 /// <param name="WantsMenu">True for a right-click or long press.</param>
-public sealed record DesignPick(IReadOnlyList<DesignItem> Items, double X, double Y, bool WantsMenu);
+/// <param name="Track">The track pointed at, where it was one.</param>
+/// <param name="Empty">The place pointed at, where nothing is there.</param>
+public sealed record DesignPick(IReadOnlyList<DesignItem> Items, double X, double Y, bool WantsMenu, TrackLink? Track = null, GridCoordinate? Empty = null);

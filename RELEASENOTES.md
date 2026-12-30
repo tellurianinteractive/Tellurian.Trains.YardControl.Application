@@ -4,6 +4,9 @@
 
 ### Changes
 
+- **Change and draw stations in the web page** — a new design page lets you draw track, place points, signals and texts, move them, and change their properties, such as addresses. Nothing happens to the yard until you press **Apply**, comments in the file are kept, and the ten latest versions are saved as backups. It is off by default: set `"AllowDesign": true` in `appsettings.json`. See [Changing a station from the web page](README.md#changing-a-station-from-the-web-page).
+- **Clearer warnings about station files** — warnings in the log begin with the line number, and lines that cannot be understood are now reported instead of being skipped in silence.
+- **Station Munkeröd** — route 63-41 was missing and now works.
 - **Steeper bends are allowed** — a route may now turn by anything less than 90 degrees, instead of at most 45, so it no longer matters how steep a diagonal is drawn. Where two tracks cross without a point, a route goes on along the opposite track, also when the crossing is drawn with a slight bend. Nothing changes for the stations that come with the application.
 
 ## Release 2.6.0

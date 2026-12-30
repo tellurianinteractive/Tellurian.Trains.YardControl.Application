@@ -2,7 +2,7 @@
 
 **Drawing and editing a station in the web page instead of in its text file**
 
-Status: stages 1 and 2 (§13) implemented, the rest a proposal · Applies to: `YardController.Model`, `YardController.Web`
+Status: stages 1 to 3 (§13) implemented, the rest a proposal · Applies to: `YardController.Model`, `YardController.Web`
 
 ---
 
@@ -130,7 +130,15 @@ The page warns before it is left with unsaved edits.
 | Gap | Click a link or a coordinate. | |
 | Track detection stretch | See §6.1. | |
 
-Everything suggested can be changed before it is accepted.
+What is suggested is placed at once and selected, so that it can be changed in the properties.
+
+- **Track is joined where it is clicked.** Between the places clicked, a slanting track passes over what it
+  meets, as a long link in the file does: 3.16-5.18 at Rotebro runs over track 4 without touching it.
+- **Which track of a point is straight** cannot always be told from the drawing. Where a level track leaves a
+  slanting one, Munkeröd and Rotebro take the level one as straight and Öxnered the slanting one. The
+  suggestion does as the station has done before, and otherwise takes the one that runs in line.
+- **Signal numbers** follow the highest one, odd or even as the station has for that direction. Type and
+  direction are those of the signal placed or changed last.
 
 ### 6.1 Track detection stretches
 
@@ -167,12 +175,12 @@ several objects share a coordinate, the menu first lists them.
 | Object | Properties | Actions |
 |---|---|---|
 | Point | Number, sub-points, direction, diverging or straight arm, motor and feedback addresses, coupled points | Swap arms, renumber, delete |
-| Signal | Number, displayed label, type, direction, address, feedback address | Reverse direction, renumber, delete |
-| Link | Inside or outside the controlled area | Delete, insert coordinate |
-| Coordinate | Forced necessary (`!`) | Move, delete |
+| Signal | Number, displayed label, type, direction, address, feedback address | Reverse direction, renumber, move, delete |
+| Link | Inside or outside the controlled area | Delete it, or the track to the next junction or signal |
+| Coordinate | Forced necessary (`!`) | Move, with the **Move** tool |
 | Crossing | Ways and conditions | Delete |
 | Stretch | Number, addresses, freed by hand | Delete |
-| Label | Text, start, end | Delete |
+| Label | Text | Move, delete |
 | Platform | Side, coordinates | Delete |
 | Empty grid | | Insert or delete row or column |
 
@@ -275,7 +283,8 @@ as well as by the page. It is meant to be on while building and off during a mee
 | `StationFileStore` | Web, singleton | Reads and writes station files, keeps backups, detects changes on disk, and enforces D4 and D5. |
 | `Design.razor` | Web | The page: toolbar, properties, problem list. |
 | `DesignView.razor` | Web | The diagram, with tools and selection. |
-| `DesignView.razor.js` | Web | Stage 3: preview lines and dragging. Right-click and long press need no JavaScript. |
+| `StationDocumentDrawing`, `PointSuggestion` | Model | Adding and removing track and objects, and what the tracks say about a point. |
+| `DrawingPreview`, `CoordinateGrid` | Web | The place under the pointer, and what is being drawn. |
 
 ### 11.2 Existing components
 
@@ -292,8 +301,10 @@ its logic concerns operation: routes, occupancy, train numbers and commands.
 
 ### 11.3 Pointer handling
 
-In Blazor Server every pointer event travels to the server and back. Preview lines and dragging are
-therefore drawn in the browser, and the server is told only when an action is complete.
+In Blazor Server every pointer event travels to the server and back. The page therefore only asks to be
+told when the pointer comes to another coordinate, not of every movement, and redraws nothing but the
+preview then. Things are moved by clicking from and to rather than by dragging, which works on a tablet
+too. No JavaScript is needed.
 
 ---
 
@@ -319,6 +330,6 @@ Each stage is usable on its own.
 |---|---|---|
 | 1 ✔ | `StationDocument`, diagnostics from the parser, line numbers | An unedited document gives back all four station files byte for byte, and tests show that each edit changes only the expected lines |
 | 2 ✔ | The page, selection, right-click, properties, undo, Apply, backup, `AllowDesign` | Addresses, types and directions can be changed without opening the text file |
-| 3 | Drawing track, points, signals and labels; moving, inserting rows and columns | A small station such as Steinsnes can be drawn from an empty grid, except its stretches and routes |
+| 3 ✔ | Drawing track, points, signals and labels; moving, inserting rows and columns | A small station such as Steinsnes can be drawn from an empty grid, except its stretches and routes |
 | 4 | Stretches, crossings, slips, platforms, gaps, uncontrolled track | The diagram of Munkeröd and Öxnered can be fully edited |
 | 5 | Routes and shunting areas: click from and to signal, see the path, choose flank protection, pick the points of an area | The text file is needed only for translations, buttons, settings and the turntable |

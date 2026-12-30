@@ -7,7 +7,9 @@ namespace YardController.Web.Components;
 /// Where the things of a yard are in the diagram, in the units of its view box. Shared by the view
 /// the yard is worked from and the one it is designed in, so that they draw it alike.
 /// </summary>
-public readonly record struct YardGeometry(YardTopology Topology, int CellSize, int TrackThickness, bool IsInverted = false)
+/// <param name="SpareColumns">Empty columns after the last one, to draw in.</param>
+/// <param name="SpareRows">Empty rows below the last one, to draw in.</param>
+public readonly record struct YardGeometry(YardTopology Topology, int CellSize, int TrackThickness, bool IsInverted = false, int SpareColumns = 0, int SpareRows = 0)
 {
     public const int PointLabelFontSize = 12;
 
@@ -16,8 +18,10 @@ public readonly record struct YardGeometry(YardTopology Topology, int CellSize, 
 
     private const double PlatformGap = 4;
 
-    public int Width => Topology.MaxColumn * CellSize;
-    public int Height => (Topology.MaxRow + 1) * CellSize;
+    public int LastColumn => Topology.MaxColumn + SpareColumns;
+    public int LastRow => Topology.MaxRow + SpareRows;
+    public int Width => LastColumn * CellSize;
+    public int Height => (LastRow + 1) * CellSize;
 
     // A platform is drawn 150% of the track width, and stands off the rails by a gap so the eye
     // reads two objects rather than one thick line — mind the gap.

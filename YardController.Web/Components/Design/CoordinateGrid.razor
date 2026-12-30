@@ -1,6 +1,7 @@
 @using Tellurian.Trains.YardController.Model
 
-@* One square around each coordinate, only to tell which of them the pointer is at. *@
+@* One square around each coordinate, to tell which of them the pointer is at. While something is being
+   drawn it lies over everything else, since only the place counts then. *@
 <g id="coordinates" fill="transparent">
     @for (var row = 0; row <= Rows; row++)
     {
@@ -8,7 +9,9 @@
         {
             var coordinate = new GridCoordinate(row, column);
             <rect x="@YardGeometry.F((column - 0.5) * CellSize)" y="@YardGeometry.F((row - 0.5) * CellSize)"
-                  width="@CellSize" height="@CellSize" @onmouseover="() => Pointer.MoveTo(coordinate)" />
+                  width="@CellSize" height="@CellSize" @onmouseover="() => Pointer.MoveTo(coordinate)"
+                  @onclick="args => OnClick.InvokeAsync(coordinate)" @onclick:stopPropagation="true"
+                  @oncontextmenu="args => OnMenu.InvokeAsync((coordinate, args))" @oncontextmenu:preventDefault="true" @oncontextmenu:stopPropagation="true" />
         }
     }
 </g>
@@ -27,6 +30,12 @@
 
     [Parameter]
     public int CellSize { get; set; }
+
+    [Parameter]
+    public EventCallback<GridCoordinate> OnClick { get; set; }
+
+    [Parameter]
+    public EventCallback<(GridCoordinate Coordinate, MouseEventArgs Args)> OnMenu { get; set; }
 
     protected override bool ShouldRender()
     {

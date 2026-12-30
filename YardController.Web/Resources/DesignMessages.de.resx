@@ -270,9 +270,6 @@
   <data name="RefusedAddressNeeded" xml:space="preserve">
     <value>Benötigt eine Adresse</value>
   </data>
-  <data name="RefusedOther" xml:space="preserve">
-    <value>Die Änderung ist nicht möglich</value>
-  </data>
   <data name="ClosedIsStraight" xml:space="preserve">
     <value>{0}: geschlossen ist gerade</value>
   </data>
@@ -290,5 +287,107 @@
   </data>
   <data name="EndsReportedOn" xml:space="preserve">
     <value>gerade gemeldet auf {0}, abzweigend auf {1}</value>
+  </data>
+  <data name="ToolSelect" xml:space="preserve">
+    <value>Auswählen</value>
+  </data>
+  <data name="ToolTrack" xml:space="preserve">
+    <value>Gleis</value>
+  </data>
+  <data name="ToolPoint" xml:space="preserve">
+    <value>Weiche</value>
+  </data>
+  <data name="ToolSignal" xml:space="preserve">
+    <value>Signal</value>
+  </data>
+  <data name="ToolLabel" xml:space="preserve">
+    <value>Text</value>
+  </data>
+  <data name="ToolMove" xml:space="preserve">
+    <value>Verschieben</value>
+  </data>
+  <data name="HintTrackStart" xml:space="preserve">
+    <value>Klicke dorthin, wo das Gleis beginnt.</value>
+  </data>
+  <data name="HintTrackNext" xml:space="preserve">
+    <value>Klicke auf jeden Knick und jede Stelle, an der es mit einem anderen Gleis verbunden ist. Klicke zum Beenden nochmals auf die letzte Stelle oder drücke Esc.</value>
+  </data>
+  <data name="HintPoint" xml:space="preserve">
+    <value>Klicke dorthin, wo drei Gleise zusammentreffen.</value>
+  </data>
+  <data name="HintSignal" xml:space="preserve">
+    <value>Klicke auf eine Stelle an einem Gleis.</value>
+  </data>
+  <data name="HintLabelStart" xml:space="preserve">
+    <value>Klicke dorthin, wo der Text beginnt.</value>
+  </data>
+  <data name="HintLabelEnd" xml:space="preserve">
+    <value>Klicke dorthin, wo der Text endet.</value>
+  </data>
+  <data name="HintMoveFrom" xml:space="preserve">
+    <value>Klicke auf die Stelle, die verschoben werden soll. Alles dort kommt mit.</value>
+  </data>
+  <data name="HintMoveTo" xml:space="preserve">
+    <value>Klicke auf das Ziel oder drücke Esc, um es zu lassen.</value>
+  </data>
+  <data name="Finish" xml:space="preserve">
+    <value>Beenden</value>
+  </data>
+  <data name="NewLabel" xml:space="preserve">
+    <value>Text</value>
+  </data>
+  <data name="Move" xml:space="preserve">
+    <value>Verschieben</value>
+  </data>
+  <data name="DeleteLink" xml:space="preserve">
+    <value>Dieses Gleisstück löschen</value>
+  </data>
+  <data name="DeleteRun" xml:space="preserve">
+    <value>Gleis bis zur nächsten Verzweigung oder zum nächsten Signal löschen</value>
+  </data>
+  <data name="InsertColumn" xml:space="preserve">
+    <value>Spalte vor {0} einfügen</value>
+  </data>
+  <data name="InsertRow" xml:space="preserve">
+    <value>Zeile über {0} einfügen</value>
+  </data>
+  <data name="DeleteColumn" xml:space="preserve">
+    <value>Spalte {0} löschen</value>
+  </data>
+  <data name="DeleteRow" xml:space="preserve">
+    <value>Zeile {0} löschen</value>
+  </data>
+  <data name="RoutesAffected" xml:space="preserve">
+    <value>Das betrifft Fahrstraßen:</value>
+  </data>
+  <data name="RoutesLost" xml:space="preserve">
+    <value>Verlieren ihren Weg: {0}</value>
+  </data>
+  <data name="RoutesRerouted" xml:space="preserve">
+    <value>Bekommen andere Weichen: {0}</value>
+  </data>
+  <data name="DoAnyway" xml:space="preserve">
+    <value>Trotzdem ausführen</value>
+  </data>
+  <data name="LostExit" xml:space="preserve">
+    <value>Gleis, das den Bahnhof verließ, endet jetzt darin. Nur Gleise an Spalte 0 und der letzten Spalte verlassen ihn.</value>
+  </data>
+  <data name="RefusedNoTrack" xml:space="preserve">
+    <value>Dort ist kein Gleis</value>
+  </data>
+  <data name="RefusedNoJunction" xml:space="preserve">
+    <value>Eine Weiche braucht drei zusammentreffende Gleise, zwei davon auf einer Seite</value>
+  </data>
+  <data name="RefusedCoordinateOccupied" xml:space="preserve">
+    <value>Dort ist schon etwas</value>
+  </data>
+  <data name="RefusedRunsBackwards" xml:space="preserve">
+    <value>Das Gleis würde von rechts nach links laufen</value>
+  </data>
+  <data name="RefusedRunsOverOtherTrack" xml:space="preserve">
+    <value>Es würde über andere Gleise laufen</value>
+  </data>
+  <data name="RefusedRowOrColumnInUse" xml:space="preserve">
+    <value>Darin ist mehr als durchgehendes Gleis</value>
   </data>
 </root>

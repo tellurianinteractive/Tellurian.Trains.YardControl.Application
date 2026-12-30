@@ -239,22 +239,4 @@ public class StationDesignSessionTests
         var expected = Station.Split('\n').Select(line => changes.Any(change => change.Before == line) ? changes.First(change => change.Before == line).After : line);
         Assert.AreEqual(string.Join('\n', expected.OfType<string>()), store.Text);
     }
-
-    private sealed class TestStationFileStore : IStationFileStore
-    {
-        public string Text { get; set; } = "";
-
-        public bool IsDesignAllowed => true;
-
-        public Task<string?> ReadAsync(string stationName, CancellationToken cancellationToken = default) => Task.FromResult<string?>(Text);
-
-        public IReadOnlyList<StationObstacle> ObstaclesAt(string stationName) => [];
-
-        public Task<StationApplyOutcome> ApplyAsync(string stationName, string original, string text, bool overwrite = false, CancellationToken cancellationToken = default)
-        {
-            Assert.AreEqual(Text, original);
-            Text = text;
-            return Task.FromResult(StationApplyOutcome.Applied);
-        }
-    }
 }

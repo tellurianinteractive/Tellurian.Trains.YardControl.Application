@@ -245,6 +245,13 @@ specification says which stages are built.
   latest files in `Backup` beside the station files, then calls `ReloadStationAsync()`, since the file
   watcher ignores a change soon after another.
 - The texts are in `DesignMessages*.resx`, apart from the operators' `Messages*.resx`.
+- Drawing is in `StationDesignDrawing.cs` (the other half of the session) and `StationDocumentDrawing.cs`.
+  `AddTrack()` joins track only at its corners; between them a slanting track is a bridge over what it
+  meets, since that is what a long link means in the file. A row is always filled in, so it joins.
+- `YardTopology.SuggestPointAt()` finds the point three tracks make. Which one is straight where a level track
+  leaves a slanting one differs between stations, so it does as the station's other points do.
+- After Apply the session reads the file again, because loading a station without `[OccupancySections]`
+  writes them into it.
 - `YardGeometry` and the components `YardGrid`, `PlatformLayer`, `TracksAtRest`, `GapLayer` and
   `LabelLayer` draw the yard for both `YardView` and `DesignView`. A change there shows in both.
 

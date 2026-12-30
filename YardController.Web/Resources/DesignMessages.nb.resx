@@ -270,9 +270,6 @@
   <data name="RefusedAddressNeeded" xml:space="preserve">
     <value>Krever en adresse</value>
   </data>
-  <data name="RefusedOther" xml:space="preserve">
-    <value>Endringen kan ikke gjøres</value>
-  </data>
   <data name="ClosedIsStraight" xml:space="preserve">
     <value>{0}: lukket er rett</value>
   </data>
@@ -290,5 +287,107 @@
   </data>
   <data name="EndsReportedOn" xml:space="preserve">
     <value>rett meldes på {0}, avvikende på {1}</value>
+  </data>
+  <data name="ToolSelect" xml:space="preserve">
+    <value>Velg</value>
+  </data>
+  <data name="ToolTrack" xml:space="preserve">
+    <value>Spor</value>
+  </data>
+  <data name="ToolPoint" xml:space="preserve">
+    <value>Sporveksel</value>
+  </data>
+  <data name="ToolSignal" xml:space="preserve">
+    <value>Signal</value>
+  </data>
+  <data name="ToolLabel" xml:space="preserve">
+    <value>Tekst</value>
+  </data>
+  <data name="ToolMove" xml:space="preserve">
+    <value>Flytt</value>
+  </data>
+  <data name="HintTrackStart" xml:space="preserve">
+    <value>Klikk der sporet begynner.</value>
+  </data>
+  <data name="HintTrackNext" xml:space="preserve">
+    <value>Klikk ved hver knekk, og der sporet skal kobles til andre spor. Klikk på siste sted igjen, eller trykk Esc, for å avslutte.</value>
+  </data>
+  <data name="HintPoint" xml:space="preserve">
+    <value>Klikk der tre spor møtes.</value>
+  </data>
+  <data name="HintSignal" xml:space="preserve">
+    <value>Klikk på et sted på et spor.</value>
+  </data>
+  <data name="HintLabelStart" xml:space="preserve">
+    <value>Klikk der teksten begynner.</value>
+  </data>
+  <data name="HintLabelEnd" xml:space="preserve">
+    <value>Klikk der teksten slutter.</value>
+  </data>
+  <data name="HintMoveFrom" xml:space="preserve">
+    <value>Klikk på stedet som skal flyttes. Alt som er der, følger med.</value>
+  </data>
+  <data name="HintMoveTo" xml:space="preserve">
+    <value>Klikk dit det skal, eller trykk Esc for å la være.</value>
+  </data>
+  <data name="Finish" xml:space="preserve">
+    <value>Avslutt</value>
+  </data>
+  <data name="NewLabel" xml:space="preserve">
+    <value>Tekst</value>
+  </data>
+  <data name="Move" xml:space="preserve">
+    <value>Flytt</value>
+  </data>
+  <data name="DeleteLink" xml:space="preserve">
+    <value>Slett denne sporbiten</value>
+  </data>
+  <data name="DeleteRun" xml:space="preserve">
+    <value>Slett sporet til neste forgrening eller signal</value>
+  </data>
+  <data name="InsertColumn" xml:space="preserve">
+    <value>Sett inn en kolonne før {0}</value>
+  </data>
+  <data name="InsertRow" xml:space="preserve">
+    <value>Sett inn en rad over {0}</value>
+  </data>
+  <data name="DeleteColumn" xml:space="preserve">
+    <value>Slett kolonne {0}</value>
+  </data>
+  <data name="DeleteRow" xml:space="preserve">
+    <value>Slett rad {0}</value>
+  </data>
+  <data name="RoutesAffected" xml:space="preserve">
+    <value>Dette påvirker veier:</value>
+  </data>
+  <data name="RoutesLost" xml:space="preserve">
+    <value>Mister sin vei: {0}</value>
+  </data>
+  <data name="RoutesRerouted" xml:space="preserve">
+    <value>Får andre sporveksler: {0}</value>
+  </data>
+  <data name="DoAnyway" xml:space="preserve">
+    <value>Gjør det likevel</value>
+  </data>
+  <data name="LostExit" xml:space="preserve">
+    <value>Spor som forlot stasjonen, ender nå inne på den. Bare spor ved kolonne 0 og siste kolonne forlater den.</value>
+  </data>
+  <data name="RefusedNoTrack" xml:space="preserve">
+    <value>Det er ikke noe spor der</value>
+  </data>
+  <data name="RefusedNoJunction" xml:space="preserve">
+    <value>En sporveksel krever tre spor som møtes, to av dem på én side</value>
+  </data>
+  <data name="RefusedCoordinateOccupied" xml:space="preserve">
+    <value>Det er allerede noe der</value>
+  </data>
+  <data name="RefusedRunsBackwards" xml:space="preserve">
+    <value>Sporet ville gå fra høyre mot venstre</value>
+  </data>
+  <data name="RefusedRunsOverOtherTrack" xml:space="preserve">
+    <value>Det ville gå over andre spor</value>
+  </data>
+  <data name="RefusedRowOrColumnInUse" xml:space="preserve">
+    <value>Det er mer i den enn spor som går rett gjennom</value>
   </data>
 </root>

@@ -19,7 +19,15 @@
     </g>
     <GapLayer Geometry="@Geometry" />
 
-    <CoordinateGrid Pointer="@Pointer" Rows="@(Topology.MaxRow + 1)" Columns="@Topology.MaxColumn" CellSize="@CellSize" />
+    @if (Topology.MaxColumn > 0)
+    {
+        <line x1="@(Topology.MaxColumn * CellSize)" y1="0" x2="@(Topology.MaxColumn * CellSize)" y2="@Geometry.Height"
+              stroke="@EbicosColours.Orange" stroke-width="1" stroke-dasharray="4 6" opacity="0.6" />
+    }
+    @if (!IsDrawing)
+    {
+        @Places
+    }
 
     <g id="platform-hits" fill="none" stroke="transparent" stroke-width="@YardGeometry.F(Geometry.PlatformWidth + PlatformHitMargin * 2)">
         @foreach (var platform in Topology.Platforms)
@@ -40,7 +48,7 @@
         {
             var (x1, y1) = Geometry.ToPixel(link.FromNode.Coordinate);
             var (x2, y2) = Geometry.ToPixel(link.ToNode.Coordinate);
-            <DesignHit OnClick="args => Pick(Session.StretchesOver(link), args, false)" OnMenu="args => Pick(Session.StretchesOver(link), args, true)">
+            <DesignHit OnClick="args => Pick(Session.StretchesOver(link), args, false, link)" OnMenu="args => Pick(Session.StretchesOver(link), args, true, link)">
                 <line x1="@x1" y1="@y1" x2="@x2" y2="@y2" />
             </DesignHit>
         }
@@ -89,6 +97,12 @@
         }
     </g>
 
+    <DrawingPreview Pointer="@Pointer" Geometry="@Geometry" Corners="@Corners" IsDrawing="@IsDrawing" />
+    @if (IsDrawing)
+    {
+        @Places
+    }
+
     @if (Marked is { } marked)
     {
         var (x, y) = Geometry.ToPixel(marked);
@@ -100,6 +114,10 @@
     private const int CellSize = 40;
     private const int TrackThickness = 6;
     private const int PointHitWidth = 32;
+    private const int SpareColumns = 2;
+    private const int SpareRows = 1;
+    private const int SmallestWidth = 24;
+    private const int SmallestHeight = 8;
     private const int PointHitHeight = 22;
     private const int LabelHitSize = 22;
     private const int PlatformHitMargin = 5;
@@ -119,7 +137,26 @@
 
     private YardTopology Topology => Session.Station?.Topology ?? YardTopology.Empty;
 
-    private YardGeometry Geometry => new(Topology, CellSize, TrackThickness);
+    /// <summary>While something is being drawn or moved, a click means a place and nothing that stands there.</summary>
+    [Parameter]
+    public bool IsDrawing { get; set; }
+
+    /// <summary>The places clicked so far in what is being drawn.</summary>
+    [Parameter]
+    public IReadOnlyList<GridCoordinate> Corners { get; set; } = [];
+
+    [Parameter]
+    public EventCallback<GridCoordinate> OnPlace { get; set; }
+
+    private YardGeometry Geometry => new(Topology, CellSize, TrackThickness, false,
+        Math.Max(SpareColumns, SmallestWidth - Topology.MaxColumn), Math.Max(SpareRows, SmallestHeight - Topology.MaxRow));
+
+    private RenderFragment Places =>
+        @<CoordinateGrid Pointer="@Pointer" Rows="@Geometry.LastRow" Columns="@Geometry.LastColumn" CellSize="@CellSize"
+                         OnClick="OnPlace" OnMenu="PickPlace" />;
+
+    private Task PickPlace((GridCoordinate Coordinate, MouseEventArgs Args) place) =>
+        OnPick.InvokeAsync(new DesignPick([], place.Args.ClientX, place.Args.ClientY, true, Empty: place.Coordinate));
 
     private IReadOnlyList<TrackLink> SelectedLinks =>
         Session.Selected is StretchItem stretch && Session.StretchTracks.TryGetValue(stretch.Number, out var track) ? track.Links : [];
@@ -130,8 +167,8 @@
     private IReadOnlyList<DesignItem> With(DesignItem item, GridCoordinate coordinate) =>
         [item, .. Session.ItemsAt(coordinate).Where(other => other != item)];
 
-    private Task Pick(IReadOnlyList<DesignItem> items, MouseEventArgs args, bool wantsMenu) =>
-        OnPick.InvokeAsync(new DesignPick(items, args.ClientX, args.ClientY, wantsMenu));
+    private Task Pick(IReadOnlyList<DesignItem> items, MouseEventArgs args, bool wantsMenu, TrackLink? track = null) =>
+        OnPick.InvokeAsync(new DesignPick(items, args.ClientX, args.ClientY, wantsMenu, track));
 
     private static RenderFragment Frame(double x, double y, double width, double height, bool isSelected) =>
         @<rect x="@YardGeometry.F(x - width / 2)" y="@YardGeometry.F(y - height / 2)" width="@YardGeometry.F(width)" height="@YardGeometry.F(height)"

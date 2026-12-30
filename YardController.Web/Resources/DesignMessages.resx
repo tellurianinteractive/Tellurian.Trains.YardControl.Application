@@ -270,9 +270,6 @@
   <data name="RefusedAddressNeeded" xml:space="preserve">
     <value>Needs an address</value>
   </data>
-  <data name="RefusedOther" xml:space="preserve">
-    <value>The change cannot be made</value>
-  </data>
   <data name="ClosedIsStraight" xml:space="preserve">
     <value>{0}: closed is straight</value>
   </data>
@@ -290,5 +287,107 @@
   </data>
   <data name="EndsReportedOn" xml:space="preserve">
     <value>straight reported on {0}, diverging on {1}</value>
+  </data>
+  <data name="ToolSelect" xml:space="preserve">
+    <value>Select</value>
+  </data>
+  <data name="ToolTrack" xml:space="preserve">
+    <value>Track</value>
+  </data>
+  <data name="ToolPoint" xml:space="preserve">
+    <value>Point</value>
+  </data>
+  <data name="ToolSignal" xml:space="preserve">
+    <value>Signal</value>
+  </data>
+  <data name="ToolLabel" xml:space="preserve">
+    <value>Text</value>
+  </data>
+  <data name="ToolMove" xml:space="preserve">
+    <value>Move</value>
+  </data>
+  <data name="HintTrackStart" xml:space="preserve">
+    <value>Click where the track begins.</value>
+  </data>
+  <data name="HintTrackNext" xml:space="preserve">
+    <value>Click each bend, and each place where it joins other track. Click the last place again, or press Esc, to finish.</value>
+  </data>
+  <data name="HintPoint" xml:space="preserve">
+    <value>Click where three tracks meet.</value>
+  </data>
+  <data name="HintSignal" xml:space="preserve">
+    <value>Click a place on a track.</value>
+  </data>
+  <data name="HintLabelStart" xml:space="preserve">
+    <value>Click where the text begins.</value>
+  </data>
+  <data name="HintLabelEnd" xml:space="preserve">
+    <value>Click where the text ends.</value>
+  </data>
+  <data name="HintMoveFrom" xml:space="preserve">
+    <value>Click the place to move. Everything there goes with it.</value>
+  </data>
+  <data name="HintMoveTo" xml:space="preserve">
+    <value>Click where it is to go, or press Esc to leave it.</value>
+  </data>
+  <data name="Finish" xml:space="preserve">
+    <value>Finish</value>
+  </data>
+  <data name="NewLabel" xml:space="preserve">
+    <value>Text</value>
+  </data>
+  <data name="Move" xml:space="preserve">
+    <value>Move</value>
+  </data>
+  <data name="DeleteLink" xml:space="preserve">
+    <value>Delete this piece of track</value>
+  </data>
+  <data name="DeleteRun" xml:space="preserve">
+    <value>Delete track to the next junction or signal</value>
+  </data>
+  <data name="InsertColumn" xml:space="preserve">
+    <value>Insert a column before {0}</value>
+  </data>
+  <data name="InsertRow" xml:space="preserve">
+    <value>Insert a row above {0}</value>
+  </data>
+  <data name="DeleteColumn" xml:space="preserve">
+    <value>Delete column {0}</value>
+  </data>
+  <data name="DeleteRow" xml:space="preserve">
+    <value>Delete row {0}</value>
+  </data>
+  <data name="RoutesAffected" xml:space="preserve">
+    <value>This affects routes:</value>
+  </data>
+  <data name="RoutesLost" xml:space="preserve">
+    <value>Lose their path: {0}</value>
+  </data>
+  <data name="RoutesRerouted" xml:space="preserve">
+    <value>Get other points: {0}</value>
+  </data>
+  <data name="DoAnyway" xml:space="preserve">
+    <value>Do it anyway</value>
+  </data>
+  <data name="LostExit" xml:space="preserve">
+    <value>Track that left the station now ends inside it. Only track at column 0 and the last column leaves it.</value>
+  </data>
+  <data name="RefusedNoTrack" xml:space="preserve">
+    <value>There is no track there</value>
+  </data>
+  <data name="RefusedNoJunction" xml:space="preserve">
+    <value>A point needs three tracks meeting, two of them on one side</value>
+  </data>
+  <data name="RefusedCoordinateOccupied" xml:space="preserve">
+    <value>There is something there already</value>
+  </data>
+  <data name="RefusedRunsBackwards" xml:space="preserve">
+    <value>Track would run from right to left</value>
+  </data>
+  <data name="RefusedRunsOverOtherTrack" xml:space="preserve">
+    <value>It would run over other track</value>
+  </data>
+  <data name="RefusedRowOrColumnInUse" xml:space="preserve">
+    <value>There is more in it than track running straight through</value>
   </data>
 </root>

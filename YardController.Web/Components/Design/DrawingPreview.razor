@@ -1,0 +1,51 @@
+@using Tellurian.Trains.YardController.Model
+@implements IDisposable
+
+@* What is being drawn, and the place the pointer is at. Redrawn on its own as the pointer moves. *@
+@if (IsDrawing)
+{
+    <g id="preview" fill="none" stroke="@EbicosColours.Orange" stroke-width="@Geometry.TrackThickness" stroke-linecap="round" stroke-linejoin="round" pointer-events="none">
+        @if (Corners.Count > 0)
+        {
+            <polyline points="@Points(Corners)" />
+            @if (Pointer.Coordinate is { } next)
+            {
+                <polyline points="@Points([Corners[^1], next])" opacity="0.5" />
+            }
+        }
+        @if (Pointer.Coordinate is { } at)
+        {
+            var (x, y) = Geometry.ToPixel(at);
+            <circle cx="@x" cy="@y" r="8" stroke-width="2" />
+        }
+    </g>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public CoordinatePointer Pointer { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public YardGeometry Geometry { get; set; }
+
+    [Parameter]
+    public IReadOnlyList<GridCoordinate> Corners { get; set; } = [];
+
+    [Parameter]
+    public bool IsDrawing { get; set; }
+
+    protected override void OnInitialized() => Pointer.Changed += OnPointerMoved;
+
+    private void OnPointerMoved()
+    {
+        if (IsDrawing) InvokeAsync(StateHasChanged);
+    }
+
+    private string Points(IEnumerable<GridCoordinate> corners)
+    {
+        var geometry = Geometry;
+        return string.Join(' ', corners.Select(corner => geometry.ToPixel(corner)).Select(at => $"{at.x},{at.y}"));
+    }
+
+    public void Dispose() => Pointer.Changed -= OnPointerMoved;
+}

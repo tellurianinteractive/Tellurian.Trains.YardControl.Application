@@ -543,7 +543,17 @@ Instead of editing the text file, you can change much of a station in the web pa
 - Only the lines you change are touched. Comments and everything else in the file stay as they are, and the ten latest versions are kept in a `Backup` folder beside the station files.
 - Problems in the station are listed at the bottom. Click one to see where it is.
 
-Drawing new tracks and objects is not possible yet; that is still done in the text file. Anyone on your network can use the design page, so switch `AllowDesign` off during a meeting.
+To draw, choose a tool at the top:
+
+- **Track**: click where it begins, at each bend, and at each place where it joins other track. Click the last place again to finish. Between the places you click, a slanting track passes over other track as on a bridge.
+- **Point**: click where three tracks meet. Direction and diverging track are suggested, and a crossover gets both its points at once.
+- **Signal**: click a place on a track. At the end of a track you get a buffer stop.
+- **Text**: click where it begins and where it ends.
+- **Move**: click a place and then where it is to go. Everything there goes with it. To move only a signal or a text, right-click it.
+
+Right-click the empty grid to insert or delete a row or column. You are told first if that affects any routes. Track leaves the station only at column 0 and at the last column, which is marked with a dashed line.
+
+Platforms, crossings, slips, detection stretches, routes and shunting areas are still written in the text file. Anyone on your network can use the design page, so switch `AllowDesign` off during a meeting.
 
 ## Translations
 

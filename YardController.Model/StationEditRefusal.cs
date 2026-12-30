@@ -7,6 +7,10 @@ public enum StationEditRefusal
     NotFound,
     /// <summary>There is already track at the coordinate to move to.</summary>
     CoordinateOccupied,
+    /// <summary>There is no track there for it to stand on.</summary>
+    NoTrack,
+    /// <summary>A point stands where three tracks meet, one on one side and two on the other.</summary>
+    NoJunction,
     /// <summary>A link would run from right to left.</summary>
     RunsBackwards,
     /// <summary>A link along a row would run over coordinates of other track.</summary>

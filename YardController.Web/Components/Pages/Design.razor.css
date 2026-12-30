@@ -75,6 +75,35 @@ button.danger {
     color: #fff;
 }
 
+.tools {
+    display: flex;
+    gap: 2px;
+    margin-right: 10px;
+}
+
+.tools button {
+    padding: 6px 10px;
+}
+
+.tools button.chosen {
+    background: #2d5b8c;
+    border-color: #5b9bd8;
+    color: #fff;
+}
+
+.message.hint {
+    background: #243447;
+}
+
+.message.warning {
+    background: #5c4a14;
+}
+
+.routes {
+    max-height: 30vh;
+    overflow-y: auto;
+}
+
 .message.good {
     background: #1f4f2e;
 }
@@ -192,7 +221,7 @@ code {
     text-align: left;
 }
 
-.menu button:hover {
+.menu button:hover:not(:disabled) {
     background: #444;
 }
 
