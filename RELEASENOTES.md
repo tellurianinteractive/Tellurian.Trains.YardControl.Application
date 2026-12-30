@@ -1,6 +1,7 @@
 ﻿# Release Notes
 
-## Unreleased
+## Release 2.7.0
+Released 2026-12-30
 
 ### Changes
 
