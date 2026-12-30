@@ -441,8 +441,8 @@ cut off on all four sides.
 **The two breaks are measured in different frames, and `TrackCutOff` keeps them apart** —
 `AtPoint()` and `AtCrossing()`, one call site each. A point's arms are the yard's own geometry, one
 level and one diagonal, so its break is measured in the **diagram's** frame: level top and bottom a
-track's thickness apart, the other pair of edges parallel to the explicit end. That one rule serves
-both positions — standing diverging the level edges lie along the closed level arm and the diagonal
+track's thickness apart, the other pair of edges parallel to the diagonal arm, whichever arm the
+station file names. That one rule serves both positions — standing diverging the level edges lie along the closed level arm and the diagonal
 ones cut it; standing straight the diagonal edges run along the closed diagonal arm and the level
 ones cut it, so it ends level with the track that passes over. A crossing has no level arm to
 measure against, so `AtCrossing()` measures **in the closed arm's own frame**: one pair of edges

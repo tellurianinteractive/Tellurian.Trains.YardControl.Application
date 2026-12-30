@@ -89,9 +89,8 @@ public class TrackCutOffTests
     }
 
     /// <summary>
-    /// A level cut direction has no slant to give the patch. Nothing in the topology asks for one —
-    /// a point's explicit end is its diagonal arm — and rather than draw a lozenge the length of the
-    /// yard, nothing is drawn.
+    /// A level cut direction has no slant to give the patch. Only a point with both arms level asks
+    /// for one, and rather than draw a lozenge the length of the yard, nothing is drawn.
     /// </summary>
     [TestMethod]
     public void APointWhoseCutHasNoSlantDrawsNoBreak() =>
@@ -127,7 +126,22 @@ public class TrackCutOffTests
         }
     }
 
-    /// <summary>A point with a level arm is drawn from the end the station file names, as ever.</summary>
+    [TestMethod]
+    [DataRow(true, DisplayName = "Level arm closed")]
+    [DataRow(false, DisplayName = "Diagonal arm closed")]
+    public void TheBreakIsTheSameWhicheverArmTheStationFileNames(bool closesLevel)
+    {
+        (double X, double Y) level = (80, 0), diagonal = (80, -80);
+        var (closed, open) = closesLevel ? (level, diagonal) : (diagonal, level);
+
+        var namingDiagonal = TrackCutOff.AtPoint(0, 0, closed, open, diagonal, TrackThickness);
+        var namingLevel = TrackCutOff.AtPoint(0, 0, closed, open, level, TrackThickness);
+
+        Assert.IsNotNull(namingDiagonal);
+        CollectionAssert.AreEqual(namingDiagonal, namingLevel);
+    }
+
+    /// <summary>A point with a level arm is measured in the diagram's frame as it stands.</summary>
     [TestMethod]
     public void APointWithALevelArmIsNotTurned()
     {

@@ -25,17 +25,22 @@ internal static class TrackCutOff
     /// <param name="sy">Likewise.</param>
     /// <param name="closed">A point along the arm the point is turned away from.</param>
     /// <param name="open">A point along the arm it is set to.</param>
-    /// <param name="explicitEnd">The end the station file names, which at a level point is the diagonal arm.</param>
+    /// <param name="explicitEnd">The end the station file names, which decides the cut where neither arm is level or vertical.</param>
     /// <param name="trackThickness">How thick the rails are drawn, which is what the cut must span.</param>
     public static (double X, double Y)[]? AtPoint(
         double sx, double sy, (double X, double Y) closed, (double X, double Y) open, (double X, double Y) explicitEnd, double trackThickness)
     {
         var hasLevelArm = closed.Y == sy || open.Y == sy;
         var hasVerticalArm = closed.X == sx || open.X == sx;
-        if (hasLevelArm || !hasVerticalArm)
+        // Either arm may be the one the station file names, so the diagonal is picked out here.
+        if (hasLevelArm)
+        {
+            var slanting = closed.Y == sy ? open : closed;
+            return AtPoint(sx, sy, closed.X, closed.Y, slanting.X - sx, slanting.Y - sy, trackThickness);
+        }
+        if (!hasVerticalArm)
             return AtPoint(sx, sy, closed.X, closed.Y, explicitEnd.X - sx, explicitEnd.Y - sy, trackThickness);
 
-        // Either arm may be the one the station file names, so the diagonal is picked out here.
         var diagonal = closed.X == sx ? open : closed;
         var turned = AtPoint(sy, sx, closed.Y, closed.X, diagonal.Y - sy, diagonal.X - sx, trackThickness);
         return turned is null ? null : [.. turned.Select(corner => (corner.Y, corner.X))];
@@ -51,8 +56,7 @@ internal static class TrackCutOff
     /// <param name="towardX">A point along the closed arm, which is the direction the patch is set off in.</param>
     /// <param name="towardY">Likewise.</param>
     /// <param name="alongX">
-    /// The direction the cut is made parallel to: the point's explicit end, which the topology
-    /// always spells as the diagonal arm. Given as a vector from <paramref name="sx"/>,<paramref name="sy"/>.
+    /// The direction the cut is made parallel to, which is the point's diagonal arm. Given as a vector from <paramref name="sx"/>,<paramref name="sy"/>.
     /// </param>
     /// <param name="alongY">Likewise.</param>
     /// <param name="trackThickness">How thick the rails are drawn, which is what the cut must span.</param>
@@ -79,8 +83,7 @@ internal static class TrackCutOff
         var ay = alongY / alongLen;
 
         // A cut direction that is itself level has no slant to give the patch, and its edges would
-        // never meet the level ones. Nothing in the topology asks for it: the explicit end of a
-        // point is its diagonal arm.
+        // never meet the level ones. Only a point with both arms level asks for it.
         if (Math.Abs(ay) <= 0.01) return null;
 
         var halfHeight = trackThickness / 2.0;
