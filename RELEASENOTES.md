@@ -16,6 +16,7 @@ Released 2026-12-29
 - **Messages for coupled points** — setting a point that moves another one with it now confirms the point you set, not the coupled one.
 - **Station files on macOS and Linux** — the paths in `appsettings.json` now use forward slashes, which work on every system. With backslashes, the stations came up empty there.
 - **Reloading station files with Å, Ä or Ö in the name** — changes to such a file could go unnoticed on macOS.
+- **Station files moved from a Mac to Windows** — a file with Å, Ä or Ö in the name, e.g. `Öxnered.txt`, could not be found after the move, although the name looked right.
 - **Points on a vertical track** — the gap that shows which way the point is closed is now drawn as at other points, turned a quarter.
 
 ## Release 2.2.0

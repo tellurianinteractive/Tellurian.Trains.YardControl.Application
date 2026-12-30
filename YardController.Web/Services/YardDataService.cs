@@ -215,6 +215,7 @@ public sealed partial class YardDataService : IYardDataService, IDisposable
 
             try
             {
+                filePath = filePath.AsSpelledOnDisk();
                 var content = await File.ReadAllTextAsync(filePath);
                 var data = _unifiedParser.Parse(content);
                 data = await DeriveOccupancySectionsIfMissingAsync(stationName, filePath, content, data);
