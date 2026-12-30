@@ -1,5 +1,13 @@
 ﻿# Release Notes
 
+## Release 2.6.0
+Released 2026-12-30
+
+### Changes
+
+- **Fewer detection stretches are deduced** — a station file without an `[OccupancySections]` section now gets one stretch between every two signals, or a signal and the edge of the station, that a train can run between without reversing. Which way the signals face makes no difference. Track in parentheses in `[Tracks]` gets no stretch, since it has no detection. Stretches already in a station file keep working. To have them deduced again, delete the whole section with its heading. Addresses and `!` marks are then lost, and the stretches get new numbers.
+- **Stations Munkeröd and Steinsnes** — the detection stretches are deduced again by the new rule: 88 instead of 171 at Munkeröd, and 9 instead of 17 at Steinsnes. Most of them have new numbers, which matters for `T3+` and `T3-`.
+
 ## Release 2.5.0
 Released 2026-12-30
 
