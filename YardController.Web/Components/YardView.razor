@@ -522,6 +522,7 @@
 
     private string? _selectedFromSignal;
     private string? _pendingClearSignal;
+    private readonly Dictionary<(string Station, int PointNumber), PointPosition> _lastWantedPositions = [];
     private System.Threading.Timer? _pendingClearTimer;
     private string? _feedbackMessage;
     private StatusSubject _feedbackSubject = StatusSubject.None;
@@ -954,14 +955,13 @@
         if (pointNumber <= 0) return;
         ClearSelection();
         // The a/b halves of a crossover are thrown together, so the answer must not depend on
-        // which half was clicked: both are thrown to the opposite of where the pair stands, and a
-        // pair that is split or unreported goes straight.
+        // which half was clicked: both are thrown to the opposite of where the pair stands.
         var positions = Topology.Points
             .Where(p => GetPointNumberAndSubPoint(p.Label).Number == pointNumber)
             .Select(PositionOf)
-            .Distinct()
             .ToList();
-        var wanted = positions is [PointPosition.Straight] ? PointPosition.Diverging : PointPosition.Straight;
+        var wanted = positions.Next(_lastWantedPositions.GetValueOrDefault((StationName, pointNumber)));
+        _lastWantedPositions[(StationName, pointNumber)] = wanted;
         EnqueueCommand($"{pointNumber}{wanted.Sign}");
     }
 
