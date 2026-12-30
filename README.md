@@ -158,7 +158,7 @@ Everything can be done by pointing, so a tablet needs no keyboard:
 
 - **Set a route** — tap a signal to select the *from* signal; a blinking green flag appears beneath it, marking the stored start point. Tap a second signal for the *to* signal. The route is set, the points are moved and locked, and the from signal turns green.
 - **Clear a route** — tap the signal the route starts from. The status line asks for confirmation; tap the same signal again to clear it. The question lapses after a few seconds, so a stray tap cannot arm it.
-- **Throw a point** — tap its label. The label carries a hit area wider than the text so a finger finds it, and each tap throws the point to the other position.
+- **Throw a point** — tap its label. The label carries a hit area wider than the text so a finger finds it, and each tap throws the point to the other position. While the position is unknown, the first tap sends it straight and the next one diverging.
 - **Give an end signal go** — tap the destination signal of an active route that no other signal follows, and it toggles between stop and go. Those are the signals a movement can only end at, so a tap there cannot mean anything else. Whether a signal is followed is read from the route table: a signal that never starts a route and never lies inside one has nothing beyond it.
 
 At the desk, the keyboard shortcuts remain: CTRL+click on a green signal cancels its route, and Shift+click toggles any signal between stop and go.
@@ -510,7 +510,7 @@ Comments start with a single quote (`'`). Section names are case-insensitive.
 
 **Route auto-derivation:** When a route line contains only signal numbers (e.g., `21-31` without a colon), the application uses the topology graph to find the shortest path between the signals and automatically determines which points need to be set to straight or diverging. You can also specify only flank protection points (prefixed with `x`) and let the on-route points be auto-derived.
 
-**Point feedback addresses:** A point normally reports its position on the same address as its motor. Where a separate address reports it, write that address after the motor address with a semicolon: `@801;901`. The two are paired one by one, so each half of a paired point, and each address in a group, can have its own: `@840a;940,843b;-943` or `@(830a;930,-836b)+(830a;930,-836b,835)-`. See [Position Feedback](#position-feedback) for what it changes.
+**Point feedback addresses:** A point normally reports its position on the same address as its motor. Where a separate address reports it, write that address after the motor address with a semicolon: `@801;901`. The two are paired one by one, so each half of a paired point, and each address in a group, can have its own: `@840a;940,843b;-943` or `@(830a;930,-836b)+(830a;930,-836b,835)-`. See [Position Feedback](#position-feedback) for what it changes. For a decoder that reports each end position on an address of its own, such as Möllehem's, write both with their signs, `@14;1000+1001-` or `@14;1000-1001+`, or only the first: `@14;1000` means `@14;1000+1001-`.
 
 **Slave clauses (point coupling):** Single-slip switches (and similar arrangements where two configured points are mechanically coupled) can declare that setting one position automatically sets another point. Append one or more whitespace-separated `&<masterPos>:<slave><slavePos>[,<slave><slavePos>...]` clauses after the address spec. For example, `&-:8-` on point `10` means *"when 10 is set to diverging, also set 8 to diverging"*. The cascade applies both to direct keypad commands and to routes that include the master point. If a route or a keypad command would force a single point to two different positions (its own master plus a contradictory slave), it is rejected at load or input time.
 
@@ -548,7 +548,7 @@ Detailed signal aspects are typically implemented in the yard's internal control
 
 ## Occupation Feedback
 
-Track detection stretches declared in the station file's `[OccupancySections]` section are drawn red when the hardware reports them occupied. Red is TRVINFRA-00305 §6.2.1 priority 2, above every route colour, so where a train stands the diagram says so before it says what the track was set for. Occupancy arrives as detector notifications — LocoNet `OPC_INPUT_REP` over serial, or the Z21's LocoNet and CAN detector broadcasts — and the feedback address is mapped back to the stretches declared on it. Several stretches may share one address: where the track branches they are the ways through a single piece of isolated rail, and it is the points that tell them apart.
+Track detection stretches declared in the station file's `[OccupancySections]` section are drawn red when the hardware reports them occupied. Red is TRVINFRA-00305 §6.2.1 priority 2, above every route colour, so where a train stands the diagram says so before it says what the track was set for. Occupancy arrives as detector notifications — LocoNet `OPC_INPUT_REP` over serial, or the Z21's LocoNet and CAN detector broadcasts — and the feedback address is mapped back to the stretches declared on it. Over LocoNet the address is the sensor number the detector is set up with, 1–4096. Several stretches may share one address: where the track branches they are the ways through a single piece of isolated rail, and it is the points that tell them apart.
 
 Because stretches overlap at the points, a detector there cannot say which way through them the movement went, and showing every overlapping stretch would light the whole throat. The points can say, though: a point standing straight is turned away from its diverging arm, and that is what tells one stretch through a throat from the others sharing its rails. So an occupied stretch is drawn where its points still connect it — whole where they are set for it end to end, and otherwise only the part a movement could still have reached, the arm they are turned away from and whatever it cuts off dropping out. This holds whether or not a route is set over the track, and needs nothing switched on to work. A point whose position is not known is turned away from nothing, because not knowing where a point stands must never hide a train.
 
@@ -659,7 +659,20 @@ Point changes made from other sources — the Z21 App, WLANMaus, handsets on the
 - The position shown, and used where the application asks how a point stands, changes only when the feedback address reports. Notifications on the motor address are ignored for that point. Until the first report the position is unknown.
 - The feedback address has its own sign, independent of the motor's: `901` means *closed* is straight, `-901` means *closed* is diverging.
 - If a point, or one half of a paired point, has several motors and only some have a feedback address, only the feedback addresses are listened to.
-- The feedback must arrive as an accessory (switch) report, such as LocoNet `OPC_SW_REP` in its *output status* form (closed/thrown). Sensor input messages (`OPC_INPUT_REP`, or `OPC_SW_REP` in its *input* form) are not read as point positions.
+- The feedback must arrive as an accessory (switch) report, such as LocoNet `OPC_SW_REP` in its *output status* form (closed/thrown). Sensor input messages (`OPC_INPUT_REP`, or `OPC_SW_REP` in its *input* form) are not read as point positions, except for end positions as described below.
+
+**Decoders that report each end position:** Möllehem switch decoders report the two end positions on separate addresses, normally straight on one and diverging on the next. There are three ways to write them:
+
+| Written | Straight | Diverging |
+|---------|----------|-----------|
+| `@14;1000` | 1000 | 1001 |
+| `@14;1000+1001-` | 1000 | 1001 |
+| `@14;1000-1001+` | 1001 | 1000 |
+
+- The reports arrive as LocoNet `OPC_SW_REP` in its *input* form, for the *switch* input. A low input means the point is at that end, a high input that it is not.
+- The position is known only while exactly one end reports it. While the point moves, or if both ends report it, it is unknown.
+- When both are written, they need not be consecutive. A single negative address, `-1000`, means `1000-1001+`.
+- The second address is taken also when it is not written: no other point may use it for feedback.
 
 In simulation there is no detector, so a point takes its position from the command as before.
 

@@ -26,9 +26,8 @@ public static class PointExtensions
                     .SelectMany(half =>
                     {
                         var feedback = half
-                            .Select(m => point.FeedbackAddressOf(m.Address))
-                            .OfType<int>()
-                            .Select(a => new PointPositionSource(Math.Abs(a), a < 0, half.Key))
+                            .Select(m => point.FeedbackSourceOf(m.Address, half.Key))
+                            .OfType<PointPositionSource>()
                             .Distinct()
                             .ToArray();
                         return feedback.Length > 0
@@ -41,8 +40,13 @@ public static class PointExtensions
         private char? SubPointOf(int motorAddress) =>
             point.SubPointMap is not null && point.SubPointMap.TryGetValue(motorAddress, out var subPoint) ? subPoint : null;
 
-        private int? FeedbackAddressOf(int motorAddress) =>
-            point.FeedbackAddresses is not null && point.FeedbackAddresses.TryGetValue(motorAddress, out var address) ? address : null;
+        private PointPositionSource? FeedbackSourceOf(int motorAddress, char? subPoint)
+        {
+            if (point.FeedbackAddresses is null || !point.FeedbackAddresses.TryGetValue(motorAddress, out var feedback)) return null;
+            var address = Math.Abs(feedback);
+            var otherEnd = point.OtherEndAddresses is not null && point.OtherEndAddresses.TryGetValue(motorAddress, out var other) ? other : address + 1;
+            return new PointPositionSource(address, feedback < 0, subPoint, otherEnd);
+        }
     }
 
     extension(IDictionary<int, Point> points)

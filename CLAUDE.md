@@ -57,7 +57,7 @@ The yard layout is modeled as a directed graph:
   - Reachability constraint: to-signal must be reachable via directed BFS from from-signal.
   - Click on the from-signal of an active route arms a clear; a second click on it sends `{to}/`. `_pendingClearSignal` holds the arming and lapses after `PendingClearMilliseconds`.
   - Click on a *terminal* signal that ends an active route toggles it stop/go. `_terminalSignals` is every route destination that is never a `FromSignal` and never an `IntermediateSignals` entry — the signals nothing follows.
-  - Click on a point label (a transparent `PointHitWidth`×`PointHitHeight` rect over it) throws the point to the other position.
+  - Click on a point label (a transparent `PointHitWidth`×`PointHitHeight` rect over it) throws the point to the other position (`PointPositionExtensions.Next`). While the position is unknown it alternates, since a decoder that reports only movements says nothing when sent to where the point already stands.
   - Point numbers are placed by `PointLabelPlacement` as EBICOS does: level text on the straight side, across the straight track from the diverging one, at the switch point. Where another track runs up to the switch on that side (a ladder) the text starts at the switch instead of being centred on it. The footer checkbox (`ShowPointNumbers`) hides the numbers and their hit areas together.
   - CTRL+click on a Go signal cancels its route; Shift+click toggles stop/go. Both are dispatcher-only.
   - A third status line under the diagram lists the areas a shunter is asking for, blinking via `.release-request` in the scoped CSS. It is rendered unconditionally because Razor reserves `<text>` inside a code block.
@@ -396,7 +396,14 @@ rather than merged because the Z21 adapter echoes a command as a notification th
 Every address, motor or feedback, has one sign convention (positive: closed is straight), also in the
 `)-` group, and the feedback sign is independent of the motor's. The position of a whole point with
 lettered addresses is derived from its halves: where they agree, else `Undefined`. `LoggingPointPositionService` ignores the pairing, since no detector exists in simulation.
-Only `AccessoryNotification` counts as feedback, never `OccupancyNotification`.
+`AccessoryNotification` counts as feedback, never `OccupancyNotification`.
+
+Möllehem's decoders instead report each end position on its own address: `@14;1000+1001-`, or
+`@14;1000-1001+` where the first reports diverging. `@14;1000` is short for `1000+1001-`. Those reports are `OPC_SW_REP` in its
+input form and arrive as `AccessoryInputNotification`: low is at that end, high is not. The position is
+known only while exactly one end reports it, so it is `Undefined` while the point moves. Only feedback
+addresses are read this way (`PointPositionSource.OtherEndAddress`): the decoder sends input reports on the
+motor address too, and they say nothing about the position.
 
 ### Plain Crossings
 
@@ -737,10 +744,10 @@ type into a tablet.
 
 macOS gives a LocoBuffer-USB no serial port: its FTDI chip has product ID `C7D0`, which Apple's driver
 does not list. `CommandStation:Type` `LocoBufferUsb` therefore reaches it through FTDI's D2XX library.
-`LocoBufferUsbAdapter` implements the `ISerialPortAdapter` of the Communications library, so the framer,
-channel and LocoNet adapter above it are the same as for `Serial`. `IFtdiDevice` is the seam the tests
-replace; `D2xxDevice` is the real one and `D2xxLibrary` its P/Invoke declarations. The library is not in
-the repository: it is looked for in `~/.local/lib`, then `/usr/local/lib`.
+`LocoBufferUsbAdapter` in `Tellurian.Trains.Communications.Channels` implements `ISerialPortAdapter`, so
+the framer, channel and LocoNet adapter above it are the same as for `Serial`; only the settings and the
+choice in `Program.cs` are here. FTDI's library is not in any package: it is looked for in
+`~/.local/lib`, then `/usr/local/lib`.
 
 ### Dependencies
 

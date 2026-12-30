@@ -48,7 +48,7 @@ public sealed class PointFeedbackTests
         var point = ParsePoint("840a;-940,841a,843b");
 
         Assert.AreSequenceEqual(
-            [new PointPositionSource(940, true, 'a'), new PointPositionSource(843, false, 'b')],
+            [new PointPositionSource(940, true, 'a', 941), new PointPositionSource(843, false, 'b')],
             point.PositionSources);
     }
 
@@ -58,7 +58,7 @@ public sealed class PointFeedbackTests
         var point = ParsePoint("(830)+(830,835;935)-");
 
         Assert.AreSequenceEqual([830, 835], point.DivergingAddresses);
-        Assert.AreSequenceEqual([new PointPositionSource(935, false, null)], point.PositionSources);
+        Assert.AreSequenceEqual([new PointPositionSource(935, false, null, 936)], point.PositionSources);
     }
 
     [TestMethod]
@@ -67,6 +67,11 @@ public sealed class PointFeedbackTests
     [DataRow("840;0")]
     [DataRow("840;40000")]
     [DataRow("840;940;941")]
+    [DataRow("840;1000+")]
+    [DataRow("840;1000+1001")]
+    [DataRow("840;1000+1001+")]
+    [DataRow("840;1000+1000-")]
+    [DataRow("840;1000+40000-")]
     public void InvalidFeedbackAddressFallsBackToTheMotorAddress(string addresses)
     {
         var point = ParsePoint(addresses);
@@ -78,6 +83,9 @@ public sealed class PointFeedbackTests
     [TestMethod]
     [DataRow("840a;940,-843b;-943")]
     [DataRow("840;940,843")]
+    [DataRow("14;1000+1001-")]
+    [DataRow("14;1000-1001+")]
+    [DataRow("(830a;1000+1001-,-836b)+(830a;1000+1001-,-836b,835;1003-1002+)-")]
     [DataRow("(830a;930,-836b)+(830a;930,-836b,835;-935)-")]
     public void WrittenAddressesReadBackTheSame(string addresses)
     {
@@ -121,6 +129,64 @@ public sealed class PointFeedbackTests
         observer.OnNext(Notify(940, Position.ThrownOrRed));
         Assert.AreEqual(PointPosition.Straight, service.GetPosition(Station, 1));
         Assert.HasCount(2, reported);
+
+        await service.StopAsync(TestContext.CancellationToken);
+    }
+
+    [TestMethod]
+    [DataRow("14;1000")]
+    [DataRow("14;1000+1001-")]
+    [DataRow("14;1001-1000+")]
+    public async Task PointStandsWhereExactlyOneEndPositionReportsIt(string addresses)
+    {
+        using var yardData = new TestYardDataService { AvailableStations = [Station] };
+        yardData.AddPoint(ParsePoint(addresses));
+        var notifications = new TestNotifications();
+        using var service = new AccessoryPointPositionService(notifications, yardData, NullLogger<AccessoryPointPositionService>.Instance);
+        await service.StartAsync(TestContext.CancellationToken);
+        var observer = await notifications.Subscribed.WaitAsync(TestContext.CancellationToken);
+
+        observer.OnNext(Notify(14, Position.ClosedOrGreen));
+        Assert.AreEqual(PointPosition.Undefined, service.GetPosition(Station, 1), "the motor address only tells what was commanded");
+
+        observer.OnNext(Input(1001, isHigh: true));
+        Assert.AreEqual(PointPosition.Undefined, service.GetPosition(Station, 1), "it has only left the diverging end");
+
+        observer.OnNext(Input(1000, isHigh: false));
+        Assert.AreEqual(PointPosition.Straight, service.GetPosition(Station, 1));
+
+        observer.OnNext(Input(1000, isHigh: true));
+        Assert.AreEqual(PointPosition.Undefined, service.GetPosition(Station, 1), "it is moving");
+
+        observer.OnNext(Input(1001, isHigh: false));
+        Assert.AreEqual(PointPosition.Diverging, service.GetPosition(Station, 1));
+
+        observer.OnNext(Input(1000, isHigh: false));
+        Assert.AreEqual(PointPosition.Undefined, service.GetPosition(Station, 1), "both ends report it");
+
+        await service.StopAsync(TestContext.CancellationToken);
+    }
+
+    [TestMethod]
+    [DataRow("14;-1000", 1000, PointPosition.Diverging, DisplayName = "a negative address swaps the ends")]
+    [DataRow("14;-1000", 1001, PointPosition.Straight, DisplayName = "a negative address swaps the ends, second address")]
+    [DataRow("14;1000-1001+", 1000, PointPosition.Diverging)]
+    [DataRow("14;1000-1001+", 1001, PointPosition.Straight)]
+    [DataRow("14;1000+1007-", 1007, PointPosition.Diverging, DisplayName = "the pair need not be consecutive")]
+    [DataRow("14;1000+1007-", 1001, PointPosition.Undefined, DisplayName = "the next address is not listened to beside a pair")]
+    [DataRow("14", 14, PointPosition.Undefined, DisplayName = "an input report on a motor address says nothing")]
+    public async Task EndPositionIsReadFromTheFeedbackAddressAndItsSign(string addresses, int reporting, PointPosition expected)
+    {
+        using var yardData = new TestYardDataService { AvailableStations = [Station] };
+        yardData.AddPoint(ParsePoint(addresses));
+        var notifications = new TestNotifications();
+        using var service = new AccessoryPointPositionService(notifications, yardData, NullLogger<AccessoryPointPositionService>.Instance);
+        await service.StartAsync(TestContext.CancellationToken);
+        var observer = await notifications.Subscribed.WaitAsync(TestContext.CancellationToken);
+
+        observer.OnNext(Input((short)reporting, isHigh: false));
+
+        Assert.AreEqual(expected, service.GetPosition(Station, 1));
 
         await service.StopAsync(TestContext.CancellationToken);
     }
@@ -218,6 +284,9 @@ public sealed class PointFeedbackTests
 
     private static AccessoryNotification Notify(short address, Position position) =>
         new(Address.From(address), position, DateTimeOffset.UnixEpoch);
+
+    private static AccessoryInputNotification Input(short address, bool isHigh) =>
+        new(Address.From(address), isHigh, isSwitchInput: true, DateTimeOffset.UnixEpoch);
 
     private static Point ParsePoint(string addresses) => Parse(addresses).Points.Single();
 

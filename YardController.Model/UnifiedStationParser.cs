@@ -30,6 +30,9 @@ public partial class UnifiedStationParser
     [GeneratedRegex(@"(\d+\.\d+)\(([<>]?)([A-Za-z0-9]+)([<>]?)\)-(\d+\.\d+)(\+)?(?!\()")]
     private static partial Regex SinglePointPattern();
 
+    [GeneratedRegex(@"^(\d+)([+-])\s*(\d+)([+-])$")]
+    private static partial Regex EndPositionsPattern();
+
     // Paired points pattern: coord(label>)-coord(<label)
     [GeneratedRegex(@"(\d+\.\d+)\(([<>]?)([A-Za-z0-9]+)([<>]?)\)-(\d+\.\d+)\(([<>]?)([A-Za-z0-9]+)([<>]?)\)(\+)?")]
     private static partial Regex PairedPointPattern();
@@ -454,7 +457,7 @@ public partial class UnifiedStationParser
         }
     }
 
-    private sealed record MotorAddress(int Address, char? SubPoint, AccessoryMessageKind MessageKind, int? FeedbackAddress);
+    private sealed record MotorAddress(int Address, char? SubPoint, AccessoryMessageKind MessageKind, int? FeedbackAddress, int? OtherEndAddress);
 
     private Point? ParsePointAddresses(int number, string addressPart, int lockAddressOffset, bool isHidden = false)
     {
@@ -474,7 +477,8 @@ public partial class UnifiedStationParser
             BuildSubPointMap(all.Select(m => (m.Address, m.SubPoint))),
             IsHidden: isHidden,
             MessageKinds: BuildMessageKindMap(all.Select(m => (m.Address, m.MessageKind))),
-            FeedbackAddresses: BuildFeedbackAddressMap(all));
+            FeedbackAddresses: BuildFeedbackAddressMap(all),
+            OtherEndAddresses: BuildOtherEndAddressMap(all));
     }
 
     private List<MotorAddress> ParseGroupedAddresses(int number, string addressPart, char positionSuffix)
@@ -496,7 +500,8 @@ public partial class UnifiedStationParser
 
     /// <summary>
     /// Parses comma-separated motor addresses, each optionally paired with the address that reports
-    /// its position: <c>840a;940,-843b;-943</c>.
+    /// its position: <c>840a;940,-843b;-943</c>, or with the addresses that report its two end positions:
+    /// <c>840a;1000+1001-</c>. A single address stands for itself and the next one.
     /// </summary>
     private List<MotorAddress> ParseMotorAddresses(int number, string addresses)
     {
@@ -508,17 +513,43 @@ public partial class UnifiedStationParser
             if (address == 0) continue;
 
             int? feedbackAddress = null;
+            int? otherEndAddress = null;
             if (parts.Length == 2)
             {
-                if (int.TryParse(parts[1], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var parsed)
+                if (ParseEndPositions(parts[1]) is { } ends)
+                    (feedbackAddress, otherEndAddress) = ends;
+                else if (int.TryParse(parts[1], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var parsed)
                     && Math.Abs((long)parsed) is > 0 and <= short.MaxValue)
                     feedbackAddress = parsed;
                 else
                     LogInvalidPointFeedbackAddress(parts[1], number);
             }
-            motors.Add(new MotorAddress(address, subPoint, messageKind, feedbackAddress));
+            motors.Add(new MotorAddress(address, subPoint, messageKind, feedbackAddress, otherEndAddress));
         }
         return motors;
+    }
+
+    /// <summary>
+    /// Parses <c>1000+1001-</c> or <c>1000-1001+</c>, where the sign after each address says which end it reports.
+    /// The first address is returned negative when it reports diverging.
+    /// </summary>
+    private static (int Feedback, int OtherEnd)? ParseEndPositions(string text)
+    {
+        var match = EndPositionsPattern().Match(text);
+        if (!match.Success || match.Groups[2].Value == match.Groups[4].Value) return null;
+        if (!TryParseAddress(match.Groups[1].Value, out var first) || !TryParseAddress(match.Groups[3].Value, out var second) || first == second) return null;
+        return (match.Groups[2].Value == "+" ? first : -first, second);
+
+        static bool TryParseAddress(string address, out int value) =>
+            int.TryParse(address, NumberStyles.None, CultureInfo.InvariantCulture, out value) && value is > 0 and <= short.MaxValue;
+    }
+
+    private static Dictionary<int, int>? BuildOtherEndAddressMap(IEnumerable<MotorAddress> motors)
+    {
+        var map = new Dictionary<int, int>();
+        foreach (var motor in motors)
+            if (motor.OtherEndAddress is { } otherEndAddress) map[Math.Abs(motor.Address)] = otherEndAddress;
+        return map.Count > 0 ? map : null;
     }
 
     private static Dictionary<int, int>? BuildFeedbackAddressMap(IEnumerable<MotorAddress> motors)

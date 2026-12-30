@@ -415,9 +415,18 @@ public static class UnifiedStationWriter
         {
             var motor = Math.Abs(address);
             var subPoint = point.SubPointMap is not null && point.SubPointMap.TryGetValue(motor, out var letter) ? $"{letter}" : "";
-            var feedback = point.FeedbackAddresses is not null && point.FeedbackAddresses.TryGetValue(motor, out var reporting) ? string.Create(CultureInfo.InvariantCulture, $";{reporting}") : "";
+            var feedback = point.FeedbackAddresses is not null && point.FeedbackAddresses.TryGetValue(motor, out var reporting) ? FormatFeedback(point, motor, reporting) : "";
             return string.Create(CultureInfo.InvariantCulture, $"{address}{subPoint}{feedback}");
         }));
+
+    private static string FormatFeedback(Point point, int motor, int feedback)
+    {
+        if (point.OtherEndAddresses is null || !point.OtherEndAddresses.TryGetValue(motor, out var otherEnd))
+            return string.Create(CultureInfo.InvariantCulture, $";{feedback}");
+        return feedback > 0
+            ? string.Create(CultureInfo.InvariantCulture, $";{feedback}+{otherEnd}-")
+            : string.Create(CultureInfo.InvariantCulture, $";{-feedback}-{otherEnd}+");
+    }
 
     /// <summary>
     /// Formats slave clauses for the point (including the leading two-space separator),
