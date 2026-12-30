@@ -66,8 +66,8 @@ public class TrainRouteValidatorTests
     ///                   X
     ///   Signal22 ---- Point2b ---- Signal32
     ///
-    /// Point2a at (1,2): diverging to (2,2)
-    /// Point2b at (2,2): diverging to (1,2)
+    /// Point2a at (1,2): diverging to (2,3)
+    /// Point2b at (2,3): diverging to (1,2)
     /// </summary>
     private static YardTopology CreateCrossoverTopology()
     {
@@ -77,19 +77,19 @@ public class TrainRouteValidatorTests
         graph.TryAddLink(new GridCoordinate(1, 0), new GridCoordinate(1, 2));
         graph.TryAddLink(new GridCoordinate(1, 2), new GridCoordinate(1, 4));
 
-        // Lower track: (2,0) - (2,2) - (2,4)
-        graph.TryAddLink(new GridCoordinate(2, 0), new GridCoordinate(2, 2));
-        graph.TryAddLink(new GridCoordinate(2, 2), new GridCoordinate(2, 4));
+        // Lower track: (2,0) - (2,3) - (2,4)
+        graph.TryAddLink(new GridCoordinate(2, 0), new GridCoordinate(2, 3));
+        graph.TryAddLink(new GridCoordinate(2, 3), new GridCoordinate(2, 4));
 
-        // Crossover link: (1,2) - (2,2)
-        graph.TryAddLink(new GridCoordinate(1, 2), new GridCoordinate(2, 2));
+        // Crossover link: (1,2) - (2,3)
+        graph.TryAddLink(new GridCoordinate(1, 2), new GridCoordinate(2, 3));
 
         var points = new List<PointDefinition>
         {
-            // Point 2a at (1,2), diverging to (2,2)
-            new("2a", new GridCoordinate(1, 2), new GridCoordinate(2, 2), DivergeDirection.Forward),
-            // Point 2b at (2,2), diverging to (1,2)
-            new("2b", new GridCoordinate(2, 2), new GridCoordinate(1, 2), DivergeDirection.Backward)
+            // Point 2a at (1,2), diverging to (2,3)
+            new("2a", new GridCoordinate(1, 2), new GridCoordinate(2, 3), DivergeDirection.Forward),
+            // Point 2b at (2,3), diverging to (1,2)
+            new("2b", new GridCoordinate(2, 3), new GridCoordinate(1, 2), DivergeDirection.Backward)
         };
 
         var signals = new List<SignalDefinition>

@@ -166,16 +166,24 @@ public static class TrainPositionExtensions
         }
 
         /// <summary>
-        /// Whether two routes are in each other's way on track where no point can tell. Routes are
-        /// otherwise kept apart by the points they share, so this only answers for a pair where at
-        /// least one of them runs over no point at all. Routes that merely meet at a signal share
-        /// no track, and one may be set after the other.
+        /// Whether two routes run over the same track, or through the same coordinate, as where two
+        /// tracks cross with no point to keep the routes apart. Routes that merely meet at a signal
+        /// where both end or begin are not in each other's way, and one may be set after the other.
         /// </summary>
-        public bool ShareTrackWithoutPoints(TrainRouteCommand route, TrainRouteCommand other)
+        public bool AreInEachOthersWay(TrainRouteCommand route, TrainRouteCommand other)
         {
-            if (route.OnRoutePoints.Any() && other.OnRoutePoints.Any()) return false;
-            return topology.RouteLinksInOrder(route).Intersect(topology.RouteLinksInOrder(other)).Any();
+            var links = topology.RouteLinksInOrder(route);
+            var otherLinks = topology.RouteLinksInOrder(other);
+            if (links.Intersect(otherLinks).Any()) return true;
+
+            var meetingPlaces = topology.EndsOf(route).Intersect(topology.EndsOf(other));
+            return CoordinatesOf(links).Intersect(CoordinatesOf(otherLinks)).Except(meetingPlaces).Any();
         }
+
+        private IEnumerable<GridCoordinate> EndsOf(TrainRouteCommand route) =>
+            new[] { topology.FindSignal(route.FromSignal), topology.FindSignal(route.ToSignal) }
+                .OfType<SignalDefinition>()
+                .Select(signal => signal.Coordinate);
 
         /// <summary>
         /// Which way a movement runs over a route. A route is set for one movement, so its from
@@ -261,4 +269,7 @@ public static class TrainPositionExtensions
 
     private static int LinkCount(IReadOnlyDictionary<int, OccupancySectionTrack>? sectionTracks, int sectionNumber) =>
         sectionTracks is not null && sectionTracks.TryGetValue(sectionNumber, out var track) ? track.Links.Count : int.MaxValue;
+
+    private static IEnumerable<GridCoordinate> CoordinatesOf(IEnumerable<TrackLink> links) =>
+        links.SelectMany(link => new[] { link.FromNode.Coordinate, link.ToNode.Coordinate });
 }

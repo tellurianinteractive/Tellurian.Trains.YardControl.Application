@@ -357,6 +357,61 @@ public class NumericKeypadControllerInputTests
         await Sut.StopAsync(default);
     }
 
+    /// <summary>
+    /// A level track with point 1 and a vertical one with point 2, crossing at 4.4. Route 21-31 and
+    /// route 51-61 share neither point nor track, only the crossing; 31-41 begins beyond it.
+    /// </summary>
+    private void ArrangeCrossingRoutes()
+    {
+        var yardData = ServiceProvider.GetRequiredService<TestYardDataService>();
+        var data = new UnifiedStationParser().Parse("""
+            Test
+            [Tracks]
+            4.0-4.2-4.4-4.10
+            4.2-5.3
+            8.0-8.2-8.5
+            8.2-7.3-6.4-4.4-2.4-1.5-1.10
+            [Points]
+            4.2(1>)-5.3 @801
+            8.2(2>)-7.3 @802
+            [Signals]
+            4.1:21>:h
+            4.7:31>:h
+            4.9:41>:h
+            8.1:51>:h
+            1.7:61>:h
+            [Routes]
+            21-31
+            31-41
+            51-61
+            """);
+        yardData.SetTopology(data.Topology);
+        foreach (var point in data.Points) yardData.AddPoint(point);
+        foreach (var route in data.TrainRoutes) yardData.AddTrainRoute(route);
+        Assert.HasCount(3, data.TrainRoutes);
+        Assert.IsNotEmpty(data.TrainRoutes[0].PointCommands, "Route 21-31 is meant to have a point.");
+        Assert.IsNotEmpty(data.TrainRoutes[2].PointCommands, "Route 51-61 is meant to have a point.");
+    }
+
+    [TestMethod]
+    [DataRow("2131#5161#", "21", DisplayName = "A crossing route waits")]
+    [DataRow("5161#2131#", "51", DisplayName = "It waits the other way round too")]
+    [DataRow("2131#5161#31/", "51", DisplayName = "It is set once the crossing is free")]
+    [DataRow("5161#3141#", "51,31", DisplayName = "A route beginning beyond the crossing is free")]
+    [DataRow("2131#3141#", "21,31", DisplayName = "The next route on may follow it")]
+    public async Task VerifyRoutesThatCross(string keys, string expectedActive)
+    {
+        ArrangeCrossingRoutes();
+        var lockings = ServiceProvider.GetRequiredService<TrainRouteLockingsManager>().GetForStation("");
+        Type(keys);
+
+        await Sut.StartAsync(default);
+        await Task.Delay(600, default);
+
+        Assert.AreEqual(expectedActive, string.Join(',', lockings.CurrentRoutes.Select(r => r.FromSignal)));
+        await Sut.StopAsync(default);
+    }
+
     [TestMethod]
     [DataRow("2131#" + "21/", "", DisplayName = "Cleared by its start signal")]
     [DataRow("2131#" + "21\x1b", "", DisplayName = "Cancelled by its start signal")]

@@ -125,6 +125,7 @@ public static class TrackGraphExtensions
     /// weighted by Euclidean distance, respecting point (turnout) constraints.
     /// At a point's switch coordinate, the path cannot cross from the straight arm
     /// to the diverging arm or vice versa - it must go through the common rail.
+    /// Nowhere does it turn more than 45 degrees, and at a plain crossing it goes straight through.
     /// When routePoints are provided, the path is forced through the specified arm
     /// (straight or diverging) at each constrained point.
     /// Uses edge-based state (current, previous) to track entry direction.
@@ -167,6 +168,14 @@ public static class TrackGraphExtensions
             // Apply forced point position exclusions (from route point commands)
             if (forcedExclusions.TryGetValue(state.current, out var forced))
                 neighbors = neighbors.Where(n => !forced.Contains(n));
+
+            if (state.hasParent)
+            {
+                var isPlainCrossing = graph.GetNode(state.current)?.Degree == 4 && !constraintsWithOwner.ContainsKey(state.current);
+                neighbors = isPlainCrossing
+                    ? neighbors.Where(n => RunsStraightOn(state.previous, state.current, n))
+                    : neighbors.Where(n => !TurnsTooSharply(state.previous, state.current, n));
+            }
 
             // Apply point constraints: prevent crossing between arms at switch points
             if (state.hasParent && constraintsWithOwner.TryGetValue(state.current, out var pointArms))
@@ -215,6 +224,31 @@ public static class TrackGraphExtensions
         result.Reverse();
 
         return result;
+    }
+
+    /// <summary>
+    /// Whether going on from one coordinate to the next does not turn at all. Two tracks crossing
+    /// with no point are a plain crossing, which only leads straight through; with a point they are
+    /// a single or double slip.
+    /// </summary>
+    private static bool RunsStraightOn(GridCoordinate previous, GridCoordinate current, GridCoordinate next)
+    {
+        var (rowsIn, columnsIn) = (current.Row - previous.Row, current.Column - previous.Column);
+        var (rowsOut, columnsOut) = (next.Row - current.Row, next.Column - current.Column);
+        return rowsIn * columnsOut == columnsIn * rowsOut && rowsIn * rowsOut + columnsIn * columnsOut > 0;
+    }
+
+    /// <summary>
+    /// Whether going on from one coordinate to the next turns more than 45 degrees, which no train
+    /// can. Compared as squares to stay in whole numbers, so that exactly 45 degrees is allowed.
+    /// </summary>
+    private static bool TurnsTooSharply(GridCoordinate previous, GridCoordinate current, GridCoordinate next)
+    {
+        var (rowsIn, columnsIn) = (current.Row - previous.Row, current.Column - previous.Column);
+        var (rowsOut, columnsOut) = (next.Row - current.Row, next.Column - current.Column);
+        long ahead = rowsIn * rowsOut + columnsIn * columnsOut;
+        long squaredLengths = (long)(rowsIn * rowsIn + columnsIn * columnsIn) * (rowsOut * rowsOut + columnsOut * columnsOut);
+        return ahead <= 0 || 2 * ahead * ahead < squaredLengths;
     }
 
     /// <summary>

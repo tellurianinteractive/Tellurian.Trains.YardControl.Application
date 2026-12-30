@@ -647,7 +647,7 @@ The delay is skipped when the route ends because the train was reported at its f
 
 This feature is designed for **Möllehem** switch decoders that support individual point locks via a parallel address range. When a point is locked, it cannot be altered via LocoNet, XpressNet, or buttons connected to the decoder.
 
-Logical locking is always active regardless of hardware support: the application prevents conflicting train routes from being set when the same point would need different positions.
+Logical locking is always active regardless of hardware support: the application prevents conflicting train routes from being set when the same point would need different positions, and when two routes run over the same track or cross each other. Tracks cross where both name the same coordinate in `[Tracks]`; leave the coordinate out of one of them for a bridge. A crossing without points is a plain crossing, where a route only goes straight through. With points it is a single or double slip, where a route can also change track. A route never turns more than 45 degrees.
 
 ### Position Feedback
 

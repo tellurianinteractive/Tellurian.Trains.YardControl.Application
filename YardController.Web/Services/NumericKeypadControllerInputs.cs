@@ -1007,17 +1007,17 @@ public sealed partial class NumericKeypadControllerInputs(ILogger<NumericKeypadC
 
     /// <summary>
     /// True if no active route stands in the way: neither one holding a point this route needs,
-    /// nor, where one of the two runs over no points, one covering the same track.
+    /// nor one running over the same track or crossing it.
     /// </summary>
     private bool IsFreeOfActiveRoutes(TrainRouteCommand route) =>
         CurrentLockings.CanReserveLocksFor(route) &&
-        !CurrentLockings.CurrentRoutes.Any(active => _topology.ShareTrackWithoutPoints(route, active));
+        !CurrentLockings.CurrentRoutes.Any(active => _topology.AreInEachOthersWay(route, active));
 
     /// <summary>
     /// True if the route needs a point that one of the first <paramref name="count"/> queued routes
     /// of this station is waiting to lock: the same point at the other position, or the same
-    /// on-route point at all, which is what an active route would also refuse. Where one of the two
-    /// runs over no points, the same track counts instead.
+    /// on-route point at all, which is what an active route would also refuse. A queued
+    /// route over the same track, or one crossing it, counts as well.
     /// </summary>
     private bool ConflictsWithQueuedRoute(TrainRouteCommand route, int count)
     {
@@ -1025,7 +1025,7 @@ public sealed partial class NumericKeypadControllerInputs(ILogger<NumericKeypadC
         {
             var queued = _queuedRoutes[i];
             if (!queued.StationName.Equals(_currentStation, StringComparison.OrdinalIgnoreCase)) continue;
-            if (_topology.ShareTrackWithoutPoints(route, queued.Route)) return true;
+            if (_topology.AreInEachOthersWay(route, queued.Route)) return true;
             foreach (var wanted in route.PointCommands)
             {
                 foreach (var waiting in queued.Route.PointCommands)
