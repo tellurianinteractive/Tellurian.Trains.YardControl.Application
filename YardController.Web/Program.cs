@@ -146,7 +146,7 @@ else
         {
             var settings = sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<CommandStationSettings>>().Value;
             return string.Equals(settings.Type, "LocoBufferUsb", StringComparison.OrdinalIgnoreCase)
-                ? new LocoBufferUsbAdapter(new D2xxDevice(), settings.LocoBufferUsb)
+                ? new LocoBufferUsbAdapter(settings.LocoBufferUsb.SerialNumber, settings.LocoBufferUsb.BaudRate)
                 : new SerialPortAdapter(settings.SerialPort.PortName, settings.SerialPort.BaudRate, System.IO.Ports.Parity.None, 8, System.IO.Ports.StopBits.One);
         });
         builder.Services.AddSingleton<ICommunicationsChannel, SerialDataChannel>();

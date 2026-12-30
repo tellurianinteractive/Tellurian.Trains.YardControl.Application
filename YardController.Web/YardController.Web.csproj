@@ -13,9 +13,9 @@
 
 
   <ItemGroup>
-    <PackageReference Include="Tellurian.Trains.Adapters.LocoNet" Version="1.9.0" />
-    <PackageReference Include="Tellurian.Trains.Adapters.Z21" Version="1.9.0" />
-    <PackageReference Include="Tellurian.Trains.Protocols.LocoNet" Version="1.9.0" />
+    <PackageReference Include="Tellurian.Trains.Adapters.LocoNet" Version="1.10.0" />
+    <PackageReference Include="Tellurian.Trains.Adapters.Z21" Version="1.10.0" />
+    <PackageReference Include="Tellurian.Trains.Protocols.LocoNet" Version="1.10.0" />
   </ItemGroup>
 
   <ItemGroup>
@@ -33,8 +33,6 @@
   <PropertyGroup>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <!-- Required by the source generator behind [LibraryImport], see D2xxLibrary. -->
-    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
   </PropertyGroup>
 
