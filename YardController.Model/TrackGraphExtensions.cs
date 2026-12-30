@@ -231,7 +231,7 @@ public static class TrackGraphExtensions
     /// with no point are a plain crossing, which only leads straight through; with a point they are
     /// a single or double slip.
     /// </summary>
-    private static bool RunsStraightOn(GridCoordinate previous, GridCoordinate current, GridCoordinate next)
+    internal static bool RunsStraightOn(GridCoordinate previous, GridCoordinate current, GridCoordinate next)
     {
         var (rowsIn, columnsIn) = (current.Row - previous.Row, current.Column - previous.Column);
         var (rowsOut, columnsOut) = (next.Row - current.Row, next.Column - current.Column);
@@ -242,7 +242,7 @@ public static class TrackGraphExtensions
     /// Whether going on from one coordinate to the next turns more than 45 degrees, which no train
     /// can. Compared as squares to stay in whole numbers, so that exactly 45 degrees is allowed.
     /// </summary>
-    private static bool TurnsTooSharply(GridCoordinate previous, GridCoordinate current, GridCoordinate next)
+    internal static bool TurnsTooSharply(GridCoordinate previous, GridCoordinate current, GridCoordinate next)
     {
         var (rowsIn, columnsIn) = (current.Row - previous.Row, current.Column - previous.Column);
         var (rowsOut, columnsOut) = (next.Row - current.Row, next.Column - current.Column);

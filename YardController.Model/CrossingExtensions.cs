@@ -83,22 +83,6 @@ public static class CrossingExtensions
                 .Select(crossing => crossing.Coordinate)
                 .ToHashSet();
 
-        /// <summary>
-        /// Whether a path changes from one way to the other at a plain crossing. Nothing moves
-        /// there, so no train can.
-        /// </summary>
-        /// <param name="path">The links in the order the path runs over them.</param>
-        internal bool TurnsAtCrossing(IReadOnlyList<TrackLink> path) =>
-            topology.Crossings.Any(crossing =>
-            {
-                var atCrossing = path.Where(link => link.Touches(crossing.Coordinate)).ToList();
-                return atCrossing.Count == 2 && crossing.Ways.Any(way =>
-                {
-                    var arms = topology.ArmsOf(crossing, way);
-                    return arms.Contains(atCrossing[0]) != arms.Contains(atCrossing[1]);
-                });
-            });
-
         /// <summary>All point definitions carrying the given number, whatever sub-point letter they wear.</summary>
         internal IEnumerable<PointDefinition> PointsNumbered(int number) =>
             topology.Points.Where(point => point.Label.PointNumber() == number);

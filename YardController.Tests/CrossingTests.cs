@@ -247,7 +247,7 @@ public class CrossingTests
         var sections = topology.DeriveOccupancySections();
         var ways = crossing.Ways.Select(way => topology.ArmsOf(crossing, way)).ToList();
 
-        Assert.HasCount(148, sections, "171 stretches less the 23 that turned at the crossing");
+        Assert.HasCount(88, sections);
         foreach (var track in topology.MapOccupancySectionTracks(sections).Values)
         {
             var atCrossing = track.Links.Where(link => ways.Any(arms => arms.Contains(link))).ToList();

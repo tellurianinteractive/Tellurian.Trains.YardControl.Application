@@ -99,11 +99,93 @@ public class OccupancySectionTests
 
         var sections = topology.DeriveOccupancySections();
 
-        // 2.0 to 2.4 and 2.0 to 3.4 both run over the point, and 2.4 to 3.4 runs through it.
-        Assert.AreEqual(3, sections.Count);
+        // 2.0 to 2.4 and 2.0 to 3.4 both run over the point. From 2.4 to 3.4 a train would have to
+        // reverse at it, so those two have no stretch between them.
+        Assert.AreSequenceEqual(
+            new[] { "1:2.0,2.4", "2:2.0,3.4" },
+            sections.Select(section => section.ToString()).ToArray());
         var tracks = topology.MapOccupancySectionTracks(sections);
         var shared = topology.Graph.GetLink(new GridCoordinate(2, 0), new GridCoordinate(2, 1));
         Assert.AreEqual(2, tracks.Values.Count(track => track.Links.Contains(shared!)));
+    }
+
+    [TestMethod]
+    [DataRow("<71:u")]
+    [DataRow("71>:u")]
+    public void DeriveOccupancySections_EndAtASignalWhicheverWayItFaces(string signal)
+    {
+        var content = StraightTrack.Replace("<71:u", signal, StringComparison.Ordinal);
+
+        var sections = _parser.Parse(content).Topology.DeriveOccupancySections();
+
+        Assert.AreSequenceEqual(
+            new[] { "1:2.0,2.2", "2:2.2,2.4" },
+            sections.Select(section => section.ToString()).ToArray());
+    }
+
+    [TestMethod]
+    public void DeriveOccupancySections_UncontrolledTrack_HasNoStretch()
+    {
+        var content = """
+            TestStation
+
+            [Tracks]
+            2.0-2.2-(2.2-2.4)-2.4-2.6
+
+            [Signals]
+            2.2:<71:u
+            2.4:72>:u
+            """;
+
+        var sections = _parser.Parse(content).Topology.DeriveOccupancySections();
+
+        Assert.AreSequenceEqual(
+            new[] { "1:2.0,2.2", "2:2.4,2.6" },
+            sections.Select(section => section.ToString()).ToArray());
+    }
+
+    [TestMethod]
+    public void DeriveOccupancySections_PartlyUncontrolledTrack_HasNoStretch()
+    {
+        var content = """
+            TestStation
+
+            [Tracks]
+            2.0-2.2-(2.2-2.4)
+
+            [Signals]
+            2.1:<71:u
+            """;
+
+        var sections = _parser.Parse(content).Topology.DeriveOccupancySections();
+
+        Assert.AreSequenceEqual(
+            new[] { "1:2.0,2.1" },
+            sections.Select(section => section.ToString()).ToArray());
+    }
+
+    [TestMethod]
+    public void MapOccupancySectionTracks_DeclaredUncontrolledStretch_KeepsItsTrack()
+    {
+        var topology = _parser.Parse("""
+            TestStation
+
+            [Tracks]
+            2.0-2.2-(2.2-2.4)
+            """).Topology;
+
+        var tracks = topology.MapOccupancySectionTracks([new OccupancySection(1, new GridCoordinate(2, 2), new GridCoordinate(2, 4))]);
+
+        Assert.HasCount(2, tracks[1].Links);
+    }
+
+    [TestMethod]
+    public void DeriveOccupancySections_Munkerod_ParallelTracksJoinedOnlyByReversingHaveNoStretch()
+    {
+        var sections = MunkerodTopology.DeriveOccupancySections();
+
+        Assert.DoesNotContain(section =>
+            section.From == new GridCoordinate(2, 2) && section.To == new GridCoordinate(3, 2), sections);
     }
 
     [TestMethod]
@@ -274,7 +356,7 @@ public class OccupancySectionTests
     }
 
     /// <summary>
-    /// A stretch still declared in Munkeröd's file but no longer derived, because it turns at the
+    /// A stretch that is not derived, only possible to declare by hand, because it turns at the
     /// crossing at 5.8. It has no level run at all.
     /// </summary>
     private static OccupancySection SlantingThroughout => new(1, new GridCoordinate(7, 10), new GridCoordinate(1, 12));
@@ -370,13 +452,13 @@ public class OccupancySectionTests
     [TestMethod]
     public void ConnectedPart_StretchThroughBothArms_KeepsOnlyItsEnds()
     {
-        var (topology, tracks) = SingleThroatTracks();
-        // 2.4 to 3.4 runs in over one arm and out over the other, so a point can never set it.
-        var acrossThePoint = tracks.Keys.Single(number =>
-            number != SectionThrough(topology, tracks, new GridCoordinate(2, 3))
-            && number != SectionThrough(topology, tracks, new GridCoordinate(3, 3)));
+        var topology = _parser.Parse(SingleThroat).Topology;
+        // 2.4 to 3.4 runs in over one arm and out over the other, so a point can never set it. It
+        // is not deduced, but a station file may declare it.
+        var acrossThePoint = new OccupancySection(1, new GridCoordinate(2, 4), new GridCoordinate(3, 4));
+        var tracks = topology.MapOccupancySectionTracks([acrossThePoint]);
 
-        var connected = tracks[acrossThePoint].ConnectedPart(topology.ArmsTurnedAway(Standing(PointPosition.Diverging)));
+        var connected = tracks[acrossThePoint.Number].ConnectedPart(topology.ArmsTurnedAway(Standing(PointPosition.Diverging)));
 
         CollectionAssert.AreEqual(
             new[] { "2.3-2.4", "2.2-3.3", "3.3-3.4" },

@@ -39,28 +39,27 @@ public static class OccupancySectionExtensions
         }
 
         /// <summary>
-        /// Deduces a first set of detection stretches: one for every pair of boundary
-        /// coordinates that can be reached from each other without passing a third one.
-        /// Where the track branches, the same stretch of rail belongs to several sections —
-        /// a train standing on the throat is on all of them — so overlapping sections are
-        /// expected rather than a fault. A pair joined only by turning from one way to the other
-        /// at a plain crossing gets no section, since no train can run that way. The sections carry no address; that is for the person
-        /// who knows what the detectors are wired to.
+        /// Deduces a first set of detection stretches: one for every pair of boundary coordinates
+        /// a train can run between without passing a third one, whichever way the signals there
+        /// face. A pair joined only by reversing at a point, or by turning at a plain crossing,
+        /// gets none, and neither does a pair joined only over uncontrolled track, which has no
+        /// detection. Where the track branches, the same rail belongs to several sections — a
+        /// train standing on the throat is on all of them — so overlapping sections are expected
+        /// rather than a fault. The sections carry no address; that is for the person who knows
+        /// what the detectors are wired to.
         /// </summary>
         public IReadOnlyList<OccupancySection> DeriveOccupancySections()
         {
-            var graph = topology.Graph;
             var boundaries = topology.OccupancySectionBoundaries;
             var pairs = new HashSet<(GridCoordinate From, GridCoordinate To)>();
 
-            foreach (var start in boundaries.Order())
+            foreach (var start in boundaries)
             {
-                foreach (var reached in ReachableBoundaries(graph, start, boundaries))
+                foreach (var reached in topology.RunnablePathsFrom(start, boundaries, link => !link.IsUncontrolled).Keys)
                     pairs.Add(start < reached ? (start, reached) : (reached, start));
             }
 
             return [.. pairs
-                .Where(pair => !topology.TurnsAtCrossing(FindShortestPath(graph, pair.From, pair.To, boundaries)))
                 .OrderBy(pair => pair.From)
                 .ThenBy(pair => pair.To)
                 .Select((pair, index) => new OccupancySection(index + 1, pair.From, pair.To))];
@@ -69,20 +68,20 @@ public static class OccupancySectionExtensions
         /// <summary>
         /// Resolves every section to the track it covers, so the diagram can paint it, and
         /// notes which sections have their track to themselves. The station file records only
-        /// the two ends, so the stretch between them is recovered as the shortest run that
-        /// passes no other boundary coordinate. A hand-written section deliberately spanning
-        /// several signals has no such run, and falls back to the plain shortest path.
+        /// the two ends, so the stretch between them is recovered as the shortest run a train can
+        /// make that passes no other boundary coordinate, over controlled track where there is
+        /// such a run. A hand-written section need not have one — it may span several signals, or
+        /// turn where no train can — and falls back to the plain shortest path.
         /// </summary>
         public IReadOnlyDictionary<int, OccupancySectionTrack> MapOccupancySectionTracks(
             IEnumerable<OccupancySection> sections)
         {
-            var graph = topology.Graph;
             var boundaries = topology.OccupancySectionBoundaries;
             var links = new Dictionary<int, IReadOnlyList<TrackLink>>();
 
             foreach (var section in sections)
             {
-                var sectionLinks = FindSectionLinks(graph, section, boundaries);
+                var sectionLinks = topology.FindSectionLinks(section, boundaries);
                 if (sectionLinks.Count > 0) links[section.Number] = sectionLinks;
             }
 
@@ -127,6 +126,85 @@ public static class OccupancySectionExtensions
             }
 
             return turnedAway;
+        }
+
+        private IReadOnlyList<TrackLink> FindSectionLinks(
+            OccupancySection section,
+            IReadOnlySet<GridCoordinate> boundaries)
+        {
+            if (topology.RunnablePathsFrom(section.From, boundaries, link => !link.IsUncontrolled).TryGetValue(section.To, out var controlled))
+                return controlled;
+            if (topology.RunnablePathsFrom(section.From, boundaries, _ => true).TryGetValue(section.To, out var runnable))
+                return runnable;
+
+            var withinSection = FindShortestPath(topology.Graph, section.From, section.To, boundaries);
+            return withinSection.Count > 0
+                ? withinSection
+                : FindShortestPath(topology.Graph, section.From, section.To, blocked: null);
+        }
+
+        /// <summary>
+        /// The shortest path a train can run without reversing from <paramref name="start"/> to
+        /// each boundary it reaches before any other. Turning is judged as
+        /// <see cref="TrackGraphExtensions.FindRoutePath"/> judges it, which depends on where the
+        /// train came from, so the search goes over steps rather than coordinates.
+        /// </summary>
+        private Dictionary<GridCoordinate, IReadOnlyList<TrackLink>> RunnablePathsFrom(
+            GridCoordinate start,
+            IReadOnlySet<GridCoordinate> boundaries,
+            Func<TrackLink, bool> isUsable)
+        {
+            var graph = topology.Graph;
+            var switchPoints = topology.Points.Select(point => point.SwitchPoint).ToHashSet();
+            var paths = new Dictionary<GridCoordinate, IReadOnlyList<TrackLink>>();
+            var cameFrom = new Dictionary<(GridCoordinate From, GridCoordinate To), (GridCoordinate From, GridCoordinate To)>();
+            var settled = new HashSet<(GridCoordinate From, GridCoordinate To)>();
+            var queue = new PriorityQueue<
+                ((GridCoordinate From, GridCoordinate To) Step, (GridCoordinate From, GridCoordinate To)? Previous),
+                (double Distance, GridCoordinate To, GridCoordinate From)>();
+
+            EnqueueFrom(start, null, 0);
+            while (queue.TryDequeue(out var entry, out var priority))
+            {
+                var (step, previous) = entry;
+                if (!settled.Add(step)) continue;
+                if (previous is { } before) cameFrom[step] = before;
+
+                if (!boundaries.Contains(step.To))
+                    EnqueueFrom(step.To, step, priority.Distance);
+                else if (step.To != start && !paths.ContainsKey(step.To))
+                    paths[step.To] = LinksTo(step);
+            }
+
+            return paths;
+
+            void EnqueueFrom(GridCoordinate current, (GridCoordinate From, GridCoordinate To)? previous, double distance)
+            {
+                foreach (var link in graph.GetLinksAt(current).Where(isUsable))
+                {
+                    var next = link.FromNode.Coordinate == current ? link.ToNode.Coordinate : link.FromNode.Coordinate;
+                    if (previous is { } step && !CanRunOn(step.From, current, next)) continue;
+                    queue.Enqueue(((current, next), previous), (distance + DistanceBetween(current, next), next, current));
+                }
+            }
+
+            bool CanRunOn(GridCoordinate previous, GridCoordinate current, GridCoordinate next) =>
+                graph.GetNode(current)?.Degree == 4 && !switchPoints.Contains(current)
+                    ? TrackGraphExtensions.RunsStraightOn(previous, current, next)
+                    : !TrackGraphExtensions.TurnsTooSharply(previous, current, next);
+
+            IReadOnlyList<TrackLink> LinksTo((GridCoordinate From, GridCoordinate To) last)
+            {
+                var links = new List<TrackLink>();
+                (GridCoordinate From, GridCoordinate To)? current = last;
+                while (current is { } step)
+                {
+                    links.Add(graph.GetLink(step.From, step.To)!);
+                    current = cameFrom.TryGetValue(step, out var before) ? before : null;
+                }
+                links.Reverse();
+                return links;
+            }
         }
     }
 
@@ -204,7 +282,7 @@ public static class OccupancySectionExtensions
         /// belonging to neither of the tracks it slants between. So the label takes one run of the
         /// stretch: the longest level one where the stretch has any, and otherwise the longest
         /// slanting one, to be set along the rails at 45°. Munkeröd is what settles that order —
-        /// 170 of its 171 stretches have a level run, the shortest of them a whole cell — so the
+        /// all its 88 derived stretches have a level run, the shortest of them a whole cell — so the
         /// slanting case is the exception it looks like. Runs of equal length are settled by
         /// whichever lies nearest the middle of the stretch, because the middle is where a label
         /// is looked for. Null for a stretch with no track under it.
@@ -254,45 +332,6 @@ public static class OccupancySectionExtensions
     /// coordinates of its own along it — Munkeröd's 8a reaches from 4.7 to 7.10 — so where the
     /// two ends are not neighbours the link taken is the first step towards the arm.
     /// </summary>
-
-    /// <summary>
-    /// Every boundary coordinate reachable from <paramref name="start"/> without passing
-    /// another one, breadth-first so the first arrival is the nearest.
-    /// </summary>
-    private static IEnumerable<GridCoordinate> ReachableBoundaries(
-        TrackGraph graph,
-        GridCoordinate start,
-        IReadOnlySet<GridCoordinate> boundaries)
-    {
-        var reached = new List<GridCoordinate>();
-        var visited = new HashSet<GridCoordinate> { start };
-        var queue = new Queue<GridCoordinate>();
-        queue.Enqueue(start);
-
-        while (queue.Count > 0)
-        {
-            var current = queue.Dequeue();
-            foreach (var next in graph.GetAdjacentCoordinates(current).Order())
-            {
-                if (!visited.Add(next)) continue;
-                if (boundaries.Contains(next)) reached.Add(next);
-                else queue.Enqueue(next);
-            }
-        }
-
-        return reached;
-    }
-
-    private static IReadOnlyList<TrackLink> FindSectionLinks(
-        TrackGraph graph,
-        OccupancySection section,
-        IReadOnlySet<GridCoordinate> boundaries)
-    {
-        var withinSection = FindShortestPath(graph, section.From, section.To, boundaries);
-        return withinSection.Count > 0
-            ? withinSection
-            : FindShortestPath(graph, section.From, section.To, blocked: null);
-    }
 
     /// <summary>
     /// Physically shortest path, Dijkstra weighted by Euclidean distance the way
