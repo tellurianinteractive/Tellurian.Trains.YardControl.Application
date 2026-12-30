@@ -1,5 +1,17 @@
 ﻿# Release Notes
 
+## Release 2.5.0
+Released 2026-12-30
+
+### Changes
+
+- **Routes that cross or share track block each other** — a route now waits while another route crosses it or uses the same track, also when the two have no point in common. This includes two routes onto the same track from opposite ends, for trains and shunting alike. One route can still follow another at a signal. Where one track passes over another on a bridge, leave the shared coordinate out of one of them in `[Tracks]`.
+
+### Fixes
+
+- **Plain crossings** — a route could change track where two tracks cross without a point. It now only goes straight through, and never turns more than 45 degrees anywhere.
+- **Stations Munkeröd and Rotebro** — some routes did not name every point they run over, so those points were neither set nor locked. At Munkeröd, route 94-64 also had points that did not lead to signal 64. If you use your own copy of these files, make the same corrections there: at Munkeröd in 35-97, 65-41, 92-10, 94-64 and 99-87, and at Rotebro in 52-42, 82-54, 84-54, 86-54 and 88-54.
+
 ## Release 2.4.0
 Released 2026-12-30
 
