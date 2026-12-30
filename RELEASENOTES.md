@@ -1,7 +1,7 @@
 ﻿# Release Notes
 
 ## Release 2.3.0
-Released 2026-12-29
+Released 2026-12-30
 
 ### New features
 
@@ -11,6 +11,8 @@ Released 2026-12-29
 - **Clear a route by its start signal** — `[signal]/` and `[signal]ESC` now also take the signal the route starts at, on the keypad and the button panel alike. A route that ends at the signal is taken first.
 - **Platforms can follow a bend** — a platform in `[Platforms]` can name more than two coordinates, e.g. `7.38,6.39,6.42:u`, one for each bend in the track. It is drawn as one continuous band. A platform may also slant, or end partway along a slanting track, without a warning in the log.
 - **LocoBuffer-USB on macOS** — macOS gives a LocoBuffer-USB no serial port. Set `CommandStation:Type` to `LocoBufferUsb` to reach it directly over USB. It needs FTDI's D2XX library, which is installed separately. See *LocoBuffer-USB on macOS* in the README. On Windows, use `Serial` as before.
+- **Points that report each end position separately** — Möllehem switch decoders report the two ends of the movement on an address each. Write both after the motor address, e.g. `@14;1000+1001-`, or `@14;1000` for short. The position is unknown while the point moves. See *Position Feedback* in the README.
+- **Several detectors for one detection stretch** — separate the addresses with commas, e.g. `@905,-906`. The stretch is occupied while any of them reports it. A minus sign means that the detector reports low while occupied.
 
 ### Fixes
 
@@ -18,6 +20,8 @@ Released 2026-12-29
 - **Station files on macOS and Linux** — the paths in `appsettings.json` now use forward slashes, which work on every system. With backslashes, the stations came up empty there.
 - **Reloading station files with Å, Ä or Ö in the name** — changes to such a file could go unnoticed on macOS.
 - **Station files moved from a Mac to Windows** — a file with Å, Ä or Ö in the name, e.g. `Öxnered.txt`, could not be found after the move, although the name looked right.
+- **Track occupancy over LocoNet** — reports from LocoNet detectors now reach the diagram. The address of a stretch in `[OccupancySections]` is the sensor number, 1-4096, that the detector is set up with.
+- **Clicking a point of unknown position** — each click now alternates between straight and diverging. Every click sent straight before, so a point already standing straight never moved and never reported its position.
 - **Points on a vertical track** — the gap that shows which way the point is closed is now drawn as at other points, turned a quarter.
 
 ## Release 2.2.0
