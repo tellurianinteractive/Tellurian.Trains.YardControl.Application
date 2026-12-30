@@ -10,6 +10,7 @@ Released 2026-12-29
 - **Derived routes find the signals they pass** — a route given only by its two ends, e.g. `21-31`, now also sets the signals along the way to go. Those stayed at stop before. For a route with its points spelled out, name the signals in a composite route as before.
 - **Clear a route by its start signal** — `[signal]/` and `[signal]ESC` now also take the signal the route starts at, on the keypad and the button panel alike. A route that ends at the signal is taken first.
 - **Platforms can follow a bend** — a platform in `[Platforms]` can name more than two coordinates, e.g. `7.38,6.39,6.42:u`, one for each bend in the track. It is drawn as one continuous band. A platform may also slant, or end partway along a slanting track, without a warning in the log.
+- **LocoBuffer-USB on macOS** — macOS gives a LocoBuffer-USB no serial port. Set `CommandStation:Type` to `LocoBufferUsb` to reach it directly over USB. It needs FTDI's D2XX library, which is installed separately. See *LocoBuffer-USB on macOS* in the README. On Windows, use `Serial` as before.
 
 ### Fixes
 
