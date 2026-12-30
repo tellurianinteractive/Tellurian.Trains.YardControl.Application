@@ -83,7 +83,8 @@ if (wantsPanel)
 builder.Services.AddScoped<KeyboardCaptureService>();
 
 // Yard controller and feedback services — simulation (Development, or Simulation=true) uses logging
-// stand-ins; otherwise a real command station is selected by CommandStation:Type (Serial → LocoNet, Z21 → UDP).
+// stand-ins; otherwise a real command station is selected by CommandStation:Type (Serial and
+// LocoBufferUsb → LocoNet, Z21 → UDP).
 var simulation = SimulationMode.From(builder.Configuration, builder.Environment);
 builder.Services.AddSingleton(simulation);
 if (simulation.IsActive)
@@ -137,13 +138,16 @@ else
         // which a yard between point commands easily is. See Z21KeepAliveService.
         builder.Services.AddHostedService<Z21KeepAliveService>();
     }
-    else if (string.Equals(commandStation.Type, "Serial", StringComparison.OrdinalIgnoreCase))
+    else if (string.Equals(commandStation.Type, "Serial", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(commandStation.Type, "LocoBufferUsb", StringComparison.OrdinalIgnoreCase))
     {
         builder.Services.AddSingleton<IByteStreamFramer, LocoNetFramer>();
         builder.Services.AddSingleton<ISerialPortAdapter>(sp =>
         {
             var settings = sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<CommandStationSettings>>().Value;
-            return new SerialPortAdapter(settings.SerialPort.PortName, settings.SerialPort.BaudRate, System.IO.Ports.Parity.None, 8, System.IO.Ports.StopBits.One);
+            return string.Equals(settings.Type, "LocoBufferUsb", StringComparison.OrdinalIgnoreCase)
+                ? new LocoBufferUsbAdapter(new D2xxDevice(), settings.LocoBufferUsb)
+                : new SerialPortAdapter(settings.SerialPort.PortName, settings.SerialPort.BaudRate, System.IO.Ports.Parity.None, 8, System.IO.Ports.StopBits.One);
         });
         builder.Services.AddSingleton<ICommunicationsChannel, SerialDataChannel>();
         builder.Services.AddSingleton<Tellurian.Trains.Adapters.LocoNet.Adapter>();
@@ -156,7 +160,7 @@ else
     else
     {
         throw new InvalidOperationException(
-            $"Unknown CommandStation:Type \"{commandStation.Type}\". Supported values are \"Serial\" and \"Z21\".");
+            $"Unknown CommandStation:Type \"{commandStation.Type}\". Supported values are \"Serial\", \"LocoBufferUsb\" and \"Z21\".");
     }
 
     builder.Services.AddSingleton<IYardController, AccessoryYardController>();

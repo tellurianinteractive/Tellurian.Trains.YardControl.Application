@@ -733,6 +733,15 @@ URLs to the log once the server has bound its ports: a wildcard address is spell
 plus every non-loopback IPv4 address of the machine, since `0.0.0.0` is not something an operator can
 type into a tablet.
 
+### LocoBuffer-USB without a Serial Port
+
+macOS gives a LocoBuffer-USB no serial port: its FTDI chip has product ID `C7D0`, which Apple's driver
+does not list. `CommandStation:Type` `LocoBufferUsb` therefore reaches it through FTDI's D2XX library.
+`LocoBufferUsbAdapter` implements the `ISerialPortAdapter` of the Communications library, so the framer,
+channel and LocoNet adapter above it are the same as for `Serial`. `IFtdiDevice` is the seam the tests
+replace; `D2xxDevice` is the real one and `D2xxLibrary` its P/Invoke declarations. The library is not in
+the repository: it is looked for in `~/.local/lib`, then `/usr/local/lib`.
+
 ### Dependencies
 
 - `Tellurian.Trains.Adapters.LocoNet` / `Tellurian.Trains.Protocols.LocoNet` - LocoNet hardware communication

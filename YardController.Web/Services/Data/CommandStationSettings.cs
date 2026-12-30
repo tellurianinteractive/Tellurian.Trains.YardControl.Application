@@ -4,6 +4,7 @@ public sealed record CommandStationSettings
 {
     public string Type { get; init; } = "Serial";
     public SerialPortSettings SerialPort { get; init; } = new();
+    public LocoBufferUsbSettings LocoBufferUsb { get; init; } = new();
     public Z21Settings Z21 { get; init; } = new();
 
     /// <summary>

@@ -33,6 +33,8 @@
   <PropertyGroup>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Required by the source generator behind [LibraryImport], see D2xxLibrary. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
   </PropertyGroup>
 

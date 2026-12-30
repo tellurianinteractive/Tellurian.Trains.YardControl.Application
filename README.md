@@ -575,9 +575,27 @@ The application talks to either a LocoNet command station over a serial interfac
 | `Type` | Transport | Settings used |
 |---|---|---|
 | `Serial` | LocoNet over a USB/serial interface (LocoBuffer-USB, PR3, PR4, etc.) | `SerialPort` |
+| `LocoBufferUsb` | LocoNet over a LocoBuffer-USB, reached directly over USB without a serial port (macOS) | `LocoBufferUsb` |
 | `Z21` | Z21 LAN UDP protocol | `Z21` |
 
 Only the settings block matching the selected `Type` is used; the other is ignored but kept as a template.
+
+### LocoBuffer-USB on macOS
+
+The LocoBuffer-USB has a USB product ID of its own (`0403:C7D0`) that the FTDI driver in macOS does not list, so it gets no `/dev/cu.*` port and `Serial` cannot be used. `LocoBufferUsb` talks to it through FTDI's D2XX library instead. On Windows, use `Serial`.
+
+1. Download the macOS **D2XX** package from [FTDI](https://ftdichip.com/drivers/d2xx-drivers/) and open it.
+2. Copy `release/build/libftd2xx.dylib` to `~/.local/lib/` (or `/usr/local/lib/`).
+3. macOS refuses to load a downloaded library. Allow it with `xattr -d com.apple.quarantine ~/.local/lib/libftd2xx.dylib`.
+4. Configure the command station:
+   ```json
+   "CommandStation": {
+     "Type": "LocoBufferUsb",
+     "LocoBufferUsb": { "SerialNumber": "", "BaudRate": 57600 }
+   }
+   ```
+
+Leave `SerialNumber` empty unless several are connected; it is shown in *System Information* under *USB*. Only one program at a time can use the LocoBuffer. If it is unplugged, plug it in again and restart the application.
 
 ### Z21 notes
 
