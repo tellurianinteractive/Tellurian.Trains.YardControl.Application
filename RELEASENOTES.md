@@ -1,5 +1,14 @@
 ﻿# Release Notes
 
+## Release 2.8.0
+Released 2026-12-30
+
+### Changes
+
+- **Routes wait for their points** — a route is set, and its signals show go, only when every point it needs, flank protection included, is reported in the right position. Until then its points are locked, and the line under the diagram names the ones it waits for. **If you use points with a feedback address:** some decoders, such as Möllehem's, report only when the point moves. Such a point is unknown after the application has started, so throw it away and back once before setting routes over it. See [Waiting for Points](README.md#waiting-for-points).
+- **Outbound signals show go when the line is free** — a train route that ends at the last outbound main signal (`u`) now gives that signal go too, unless a detection stretch beyond it is occupied or has a train number on it. If it is, the signal shows go when the stretch becomes free. It goes back to stop when the train runs out on the stretch, or when the route is cleared. An outbound signal that routes continue from shows go only for a route past it, as before. See [Outbound Signals](README.md#outbound-signals).
+- **Station Öxnered** — nine more points have feedback addresses, some addresses and track positions are corrected, the missing short routes are added, and the detection stretches are deduced again, so most have new numbers. Route 155-203 now runs by way of signal 165.
+
 ## Release 2.7.0
 Released 2026-12-30
 
